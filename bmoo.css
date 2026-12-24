@@ -149,3 +149,11 @@ body.line .pic-ic.flatpic{background:none;box-shadow:none;color:#fff}
 #setbtn{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:var(--lime,#d1fe17);color:#07080a;font-size:14px;font-weight:700;text-decoration:none}
 #setbtn svg{width:18px;height:18px}
 @media(max-width:760px){#view{padding-top:62px}}
+
+/* вопросы к BMO внутри теста */
+.q .talk,.q .askq{color:var(--text)}
+.askq{margin-top:10px;font-size:14px;padding:6px 14px}.talk{margin-top:10px;display:flex;flex-direction:column;gap:8px}.talk[hidden]{display:none}
+.talk input{flex:1;min-width:0}.tlog{display:flex;flex-direction:column;gap:8px}
+.tmsg{padding:10px 12px;border-radius:14px;background:#ffffff0f;white-space:pre-wrap;overflow-wrap:anywhere}.tmsg b{display:block;font-size:12px;opacity:.6}
+.tmsg.me{align-self:flex-end;background:#ffffff1f}.tmsg button{display:block;margin-top:6px;font-size:13px;padding:4px 10px}
+.hist{display:flex;flex-direction:column;gap:10px}.q[hidden]{display:none!important}
