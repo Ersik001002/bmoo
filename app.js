@@ -14,7 +14,7 @@ function say(t,rate=S.rate){if(!window.speechSynthesis)return toast('Этот б
   const v=ru?voices().find(x=>x.lang.startsWith('ru')):voices().find(x=>x.name===S.voice);if(v)u.voice=v;u.lang=v?.lang||(ru?'ru-RU':'en-US');u.rate=rate;u.pitch=S.pitch;speechSynthesis.speak(u)}
 function voiceBox(){const list=voices().filter(v=>v.lang.startsWith('en'));return `<label class="row">Голос <select id="vc" style="max-width:100%"><option value="">обычный</option>${list.map(v=>`<option value="${esc(v.name)}" ${v.name===S.voice?'selected':''}>${esc(v.name.replace(/^Microsoft |\s*\(Natural\)| Online/g,''))}</option>`).join('')}</select></label>
   <label class="row">Скорость <input class="short" type="range" id="vr" min="0.5" max="1.4" step="0.1" value="${S.rate}"></label><label class="row">Тон <input class="short" type="range" id="vp" min="0.5" max="1.6" step="0.1" value="${S.pitch}"></label><button id="vt">Послушать</button>`}
-function voiceWire(){if(!$('#vc'))return;$('#vc').onchange=e=>{S.voice=e.target.value;save()};$('#vr').onchange=e=>{S.rate=+e.target.value;save()};$('#vp').onchange=e=>{S.pitch=+e.target.value;save()};$('#vt').onclick=()=>say('Hi! I am BMOO. Ready to learn some English?')}
+function voiceWire(){if(!$('#vc'))return;$('#vc').onchange=e=>{S.voice=e.target.value;save()};$('#vr').onchange=e=>{S.rate=+e.target.value;save()};$('#vp').onchange=e=>{S.pitch=+e.target.value;save()};$('#vt').onclick=()=>say('Hi! I am BMO. Ready to learn some English?')}
 // список голосов приходит с задержкой
 window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{const s=$('#vc');if(s&&s.options.length<2){s.closest('.voices').innerHTML=voiceBox();voiceWire()}});
 
@@ -22,7 +22,7 @@ window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{const s=$('#vc')
 const courseDay=c=>Math.round((new Date(dstr()+'T00:00')-new Date(c.start+'T00:00'))/864e5)+1;
 function courseHtml(){const c=S.course;if(!c)return'';const n=courseDay(c),left=c.deadline?Math.ceil((new Date(c.deadline+'T00:00')-new Date(dstr()+'T00:00'))/864e5):null;
   const step=x=>`<p class="mt"><b>${x.from===x.to?'День '+x.from:'Дни '+x.from+'–'+x.to}. ${esc(x.title)}</b><br>${esc(x.do)}</p>`,now=c.steps.find(x=>n>=x.from&&n<=x.to);
-  return `<div class="box mt"><h3 style="margin-top:0">Курс от BMOO: ${esc(c.goal)}</h3><div class="mute small">День ${n}${left!==null&&left>=0?', дней до срока: '+left:''}. ${c.minutes} мин. в день</div>
+  return `<div class="box mt"><h3 style="margin-top:0">Курс от BMO: ${esc(c.goal)}</h3><div class="mute small">День ${n}${left!==null&&left>=0?', дней до срока: '+left:''}. ${c.minutes} мин. в день</div>
   <p class="mt">${esc(c.method)}</p>${now?step(now):''}<details class="mt"><summary>Весь план</summary>${c.steps.map(step).join('')}</details><button class="small mt" id="nocourse">Убрать курс</button></div>`}
 const LEVELS=['A0','A1','A2','B1','B2'];
 const LEVEL_NAME={A0:'A0, с полного нуля',A1:'A1, начальный',A2:'A2, простые разговоры',B1:'B1, разговорный',B2:'B2, уверенный (IELTS 5.5–6.5)'};
@@ -199,7 +199,7 @@ V.stats=()=>{
   let cells='';for(let i=0;i<182;i++){const d=new Date(start);d.setDate(d.getDate()+i);const s=S.days[dstr(d)]?.sec||0,a=s?Math.min(1,.25+s/(S.minutes*60)):0;cells+=`<i title="${dstr(d)}: ${fmt(s)}" style="${a?`background:rgba(209,254,23,${a})`:''}"></i>`}
   const week=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return[dstr(d),S.days[dstr(d)]]}).filter(x=>x[1]);
   return {html:`<h1>Прогресс</h1><div class="stats"><div><b>${streak()}</b>дней подряд</div><div><b>${learned()}</b>слов выучено</div><div><b>${Object.keys(S.srs).length}</b>слов в работе</div><div><b>${Object.values(S.videos).filter(v=>v.done).length}</b>видео досмотрено</div></div>
-  <h2>Как ты учишься</h2><div class="box">${assess().map(x=>`<p>${esc(x)}</p>`).join('')}<button class="go mt" id="coach">Разбор и план от BMOO</button><div id="plan" class="pre mt">${md(S.advice||'')}</div></div>
+  <h2>Как ты учишься</h2><div class="box">${assess().map(x=>`<p>${esc(x)}</p>`).join('')}<button class="go mt" id="coach">Разбор и план от BMO</button><div id="plan" class="pre mt">${md(S.advice||'')}</div></div>
   <h2>Дни занятий за полгода</h2><div class="heat">${cells}</div>
   <h2>Последние дни</h2><table>${week.map(([k,v])=>`<tr><td>${k}</td><td>${fmt(v.sec)}</td><td>${Object.values(v.done).filter(Boolean).length} заданий</td><td>${v.words} слов, ${v.msgs} реплик</td></tr>`).join('')}</table>
   <h2>Результаты тестов</h2><table>${S.scores.slice(-20).reverse().map(x=>`<tr><td>${x.d}</td><td>${esc(x.what)}</td><td><b>${esc(x.score)}</b></td></tr>`).join('')||'<tr><td class="mute">Пока нет. Сдай экзамен или пробный IELTS.</td></tr>'}</table>
@@ -237,7 +237,7 @@ const NAV=[['home','Сегодня'],['videos','Видео'],['words','Слов�
 function render(view){
   const id=V[location.hash.slice(1)]?location.hash.slice(1):'home';
   stopVideo();window.speechSynthesis?.cancel();window.stopRec?.();
-  $('#nav').innerHTML='<b>BMOO ИИ</b>'+NAV.map(([k,n])=>`<a href="#${k}" class="${k===id?'on':''}">${n}</a>`).join('');
+  $('#nav').innerHTML='<b>BMO ИИ</b>'+NAV.map(([k,n])=>`<a href="#${k}" class="${k===id?'on':''}">${n}</a>`).join('');
   const v=view?.html?view:V[id]();$('#view').innerHTML=v.html;v.init?.($('#view'));
 }
 function start(){addEventListener('hashchange',()=>{render();scrollTo(0,0)});today();save();render();

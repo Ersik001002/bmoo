@@ -89,7 +89,7 @@ V.exam=()=>{if(!quiz)quiz={l:S.level,q:QUIZ[S.level].map(([t,o,a])=>[t,o,a])};
     quizUI($('#ex'),shuffled(quiz.q.map(([q,o,a,why])=>({q,o,a,why}))),'Экзамен '+quiz.l,p=>{if(p>=80){today().done.ielts=1;save()}})}}};
 
 /* ---------- диалоги ---------- */
-V.dialogs=()=>({html:`<h1>Диалоги</h1>${DIALOGS.map(([n,l],i)=>`<details class="box mt"><summary><b>${i+1}. ${n}</b></summary>${l.split(';').map(s=>{const[e,r]=s.split('|');return`<button class="item" data-say="${esc(e)}"><span class="num">[[sound]]</span><span><b>${esc(e)}</b><small>${esc(r)}</small></span></button>`}).join('')}<div class="row mt"><button data-q="${i}" class="go">Тест по диалогу</button><button data-r="${esc(n)}">Разыграть с BMOO</button></div><div class="mt" id="dq${i}"></div></details>`).join('')}`,
+V.dialogs=()=>({html:`<h1>Диалоги</h1>${DIALOGS.map(([n,l],i)=>`<details class="box mt"><summary><b>${i+1}. ${n}</b></summary>${l.split(';').map(s=>{const[e,r]=s.split('|');return`<button class="item" data-say="${esc(e)}"><span class="num">[[sound]]</span><span><b>${esc(e)}</b><small>${esc(r)}</small></span></button>`}).join('')}<div class="row mt"><button data-q="${i}" class="go">Тест по диалогу</button><button data-r="${esc(n)}">Разыграть с BMO</button></div><div class="mt" id="dq${i}"></div></details>`).join('')}`,
   init(){$$('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
     $$('[data-q]').forEach(b=>b.onclick=()=>{const i=b.dataset.q;quizUI($('#dq'+i),DIALOGS[i][2].split(';').map(s=>{const p=s.split('|');return{q:p[0],o:p.slice(1),a:0}}),'Диалог '+DIALOGS[i][0])});
     $$('[data-r]').forEach(b=>b.onclick=()=>{window.askPersik=`Let's role-play the situation «${b.dataset.r}». You start.`;location.hash='chat'})}});
@@ -102,7 +102,7 @@ V.calendar=()=>{const now=new Date(),m=new Date(now.getFullYear(),now.getMonth()
   const hm=s=>s>=3600?`${Math.floor(s/3600)} ч ${Math.floor(s/60)%60} м`:`${Math.round(s/60)} мин`,d=S.days[calDay];
   return{html:`<h1>Календарь</h1><div class="row mt"><button id="pm">‹</button><b style="min-width:170px;text-align:center">${MONTHS[m.getMonth()]} ${m.getFullYear()}</b><button id="nm">›</button></div>
   <div class="cal mt">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<small>${x}</small>`).join('')}${'<span></span>'.repeat(pad)}${keys.map((k,i)=>{const x=S.days[k],s=x?.sec||0;return`<button data-d="${k}" class="${s>=300?'done':x?'was':''} ${k===calDay?'sel':''}"><b>${i+1}</b><em>${s>=60?hm(s):x?'заходил(а)':''}</em></button>`}).join('')}</div>
-  <div class="box mt"><b>${calDay}</b><p>${d?`Учёба: ${hm(d.sec)}. Заданий выполнено: ${Object.values(d.done).filter(Boolean).length}. Слов: ${d.words}. Реплик с BMOO: ${d.msgs}. Видео: ${hm(d.video||0)}.`:'В этот день ты не заходил(а).'}</p></div>
+  <div class="box mt"><b>${calDay}</b><p>${d?`Учёба: ${hm(d.sec)}. Заданий выполнено: ${Object.values(d.done).filter(Boolean).length}. Слов: ${d.words}. Реплик с BMO: ${d.msgs}. Видео: ${hm(d.video||0)}.`:'В этот день ты не заходил(а).'}</p></div>
   <div class="stats"><div><b>${month.length}</b>дней в этом месяце</div><div><b>${hm(month.reduce((a,x)=>a+x.sec,0))}</b>за месяц</div><div><b>${streak()}</b>дней подряд</div></div>`,
   init(){$('#pm').onclick=()=>{calShift--;render()};$('#nm').onclick=()=>{calShift++;render()};$$('[data-d]').forEach(b=>b.onclick=()=>{calDay=b.dataset.d;render()})}}};
 
@@ -112,7 +112,7 @@ function nextVideo(){const k=BL[S.level]?S.level:'A0';return videoList(k).find(v
 const baseHome=V.home;
 V.home=()=>{const base=baseHome(),n=nextLesson(),v=nextVideo(),due=dueRev().length,pend=(S.pending||[]).map(findVideo).filter(x=>x[1]),x=v&&S.videos[v.id];
   const card=(icon,title,sub,attr)=>`<button class="item" ${attr}><span class="num">${icon}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><i>›</i></button>`;
-  const next=`<h2>Что делать дальше</h2><div class="list">${v?card('[[play]]',`Видео: ${v.title}`,x?.seen>10?'Продолжить с '+fmt(x.t):v.topic||'Смотри и повторяй вслух',`data-ov="${v.id}"`):''}${n>=0?card('[[book]]',`Урок ${n+1}: ${COURSE[n][1]}`,'Объяснение, примеры и тест',`data-ol="${n}"`):''}${due?card('[[repeat]]','Повторение',due+' вопросов ждут','data-go="review"'):''}${pend.map(([,p])=>card('[[test]]','Отложенный тест',p.title,`data-ov="${p.id}"`)).join('')}${card('','Поговорить с BMOO','Проверит ошибки и объяснит','data-go="chat"')}</div>
+  const next=`<h2>Что делать дальше</h2><div class="list">${v?card('[[play]]',`Видео: ${v.title}`,x?.seen>10?'Продолжить с '+fmt(x.t):v.topic||'Смотри и повторяй вслух',`data-ov="${v.id}"`):''}${n>=0?card('[[book]]',`Урок ${n+1}: ${COURSE[n][1]}`,'Объяснение, примеры и тест',`data-ol="${n}"`):''}${due?card('[[repeat]]','Повторение',due+' вопросов ждут','data-go="review"'):''}${pend.map(([,p])=>card('[[test]]','Отложенный тест',p.title,`data-ov="${p.id}"`)).join('')}${card('','Поговорить с BMO','Проверит ошибки и объяснит','data-go="chat"')}</div>
   <p class="box mt">${APPROACH.reduce((a,[m,t])=>S.minutes>=m?t:a,APPROACH[0][1])}</p><h2>План по минутам</h2>`;
   return{html:base.html.replace('<div class="track"',next+'<div class="track"'),init(r){base.init(r);
     $$('[data-ov]',r).forEach(b=>b.onclick=()=>{openVideo=b.dataset.ov;tab=findVideo(openVideo)[0];location.hash='videos'});

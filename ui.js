@@ -48,7 +48,7 @@ translatorUI=function(win){ // переводит, пока печатаешь
 };
 
 /* ---------- темы и режим чтения ---------- */
-const THEME_LIST={dark:'Тёмная',light:'Светлая',sepia:'Тёплая для чтения',ocean:'Океан',berry:'Ягодная',bmo:'BMOO мятная'};
+const THEME_LIST={dark:'Тёмная',light:'Светлая',sepia:'Тёплая для чтения',ocean:'Океан',berry:'Ягодная',bmo:'BMO мятная'};
 function applyLook(){document.documentElement.dataset.theme=S.theme||'dark';document.body.classList.toggle('reading',!!S.reading);document.documentElement.style.setProperty('--fs',(S.fs||100)/100);
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   let x=$('#unread');if(!x){x=document.createElement('button');x.id='unread';x.textContent='Выйти из режима чтения';x.onclick=()=>{S.reading=false;save();applyLook()};document.body.append(x)}x.hidden=!S.reading}
@@ -87,8 +87,8 @@ if(UI!=='ru'){document.documentElement.lang=UI;if(['ar','he','fa','ur'].includes
 const settingsBefore=V.settings;
 V.settings=()=>{const b=settingsBefore();return{html:`<h1>Настройки</h1>
   <h2>Что я учу</h2><div class="chips"><button data-tg="en" class="${window.TARGET!=='ko'?'on':''}">English</button><button data-tg="ko" class="${window.TARGET==='ko'?'on':''}">한국어, корейский</button></div><p class="mute small mt">У каждого языка свои уроки, видео, слова и календарь занятий.</p>
-  <h2>Язык приложения</h2><select id="ui">${LANGS.map(([c,n])=>{let own=n;try{own=new Intl.DisplayNames([c],{type:'language'}).of(c)}catch(e){}return`<option translate="no" value="${c}" ${c===(S.ui||'ru')?'selected':''}>${esc(own)}${own!==n?' · '+esc(n):''}</option>`}).join('')}</select><p class="mute small mt">Меню, объяснения и переводы слов переводятся через Google Переводчик: нужен интернет при первом открытии, дальше берётся из памяти. BMOO отвечает на языке твоего сообщения.</p>
-  <h2>BMOO: голос, характер и настроение</h2>
+  <h2>Язык приложения</h2><select id="ui">${LANGS.map(([c,n])=>{let own=n;try{own=new Intl.DisplayNames([c],{type:'language'}).of(c)}catch(e){}return`<option translate="no" value="${c}" ${c===(S.ui||'ru')?'selected':''}>${esc(own)}${own!==n?' · '+esc(n):''}</option>`}).join('')}</select><p class="mute small mt">Меню, объяснения и переводы слов переводятся через Google Переводчик: нужен интернет при первом открытии, дальше берётся из памяти. BMO отвечает на языке твоего сообщения.</p>
+  <h2>BMO: голос, характер и настроение</h2>
   <div class="row"><label class="row">Характер <select id="bmode">${Object.entries(MODES).map(([k,v])=>`<option value="${k}" ${k===S.mode?'selected':''}>${v[0]}</option>`).join('')}</select></label>
   <label class="row">Настроение <select id="bmood">${Object.entries(MOODS).map(([k,v])=>`<option value="${k}" ${k===S.mood?'selected':''}>${v[0].replace(/^Настроение:\s*/,'')}</option>`).join('')}</select></label></div>
   <div class="row mt"><label class="row">Ситуация разговора <select id="sc">${SCENES.map(x=>`<option ${x===scene?'selected':''}>${x}</option>`).join('')}</select></label>

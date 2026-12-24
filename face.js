@@ -11,7 +11,7 @@ function paint(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT
   list.forEach(t=>{if(t.parentElement?.closest('textarea,script,.pre,.msg.me,.msg>div'))return;const s=document.createElement('span');s.innerHTML=esc(t.data).replace(/\[\[(\w+)\]\]/g,(m,n)=>P[n]?ic(n):m);t.replaceWith(...s.childNodes)})}
 new MutationObserver(m=>{m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1)paint(n);else if(n.nodeType===3&&n.data.includes('[[')&&n.parentNode)paint(n.parentNode)}))}).observe(document.body,{childList:true,subtree:true});
 
-/* ---------- BMOO в полный рост: настроение, речь, танец (кадры вырезаны из картинок пользователя) ---------- */
+/* ---------- BMO в полный рост: настроение, речь, танец (кадры вырезаны из картинок пользователя) ---------- */
 const POSE={idle:'front',happy:'joy',laugh:'yawn',sad:'sad',shocked:'surprised',think:'thinking',listening:'listening',confused:'confused',angry:'angry',annoyed:'neutral',furious:'furious',frowning:'sad',evil:'smug',mischievous:'wink',excited:'excited'};
 const TALK=['front','grin','excited','grin','neutral','excited','joy','grin'];
 const DANCE=[...Array(12).keys()].map(i=>'walk'+i);
@@ -20,7 +20,7 @@ SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catc
 let face='idle',faceUntil=0,danceUntil=0,lastBeat=-1;
 document.addEventListener('click',e=>{if(e.target.matches('.stage .bm,.banner .bm'))danceUntil=Date.now()+9000});
 window.faceMood=(m,ms=7000)=>{face=POSE[m]?m:'idle';faceUntil=Date.now()+ms};
-const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMOO" draggable="false">`;
+const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMO" draggable="false">`;
 const isTalking=()=>window.liveTalking||window.speechSynthesis?.speaking||(audio&&!audio.paused&&!audio.ended);
 /* кадры раскадровки идут по часам экрана, между ними мягкое покачивание, поэтому без рывков */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -41,19 +41,19 @@ function animate(now){
 }
 requestAnimationFrame(animate);
 
-/* маленький BMOO на всех страницах */
-const dock=document.createElement('button');dock.id='dock';dock.title='Поговорить с BMOO';dock.setAttribute('aria-label','Поговорить с BMOO');dock.innerHTML=faceSvg();dock.onclick=()=>location.hash='chat';document.body.append(dock);
+/* маленький BMO на всех страницах */
+const dock=document.createElement('button');dock.id='dock';dock.title='Поговорить с BMO';dock.setAttribute('aria-label','Поговорить с BMO');dock.innerHTML=faceSvg();dock.onclick=()=>location.hash='chat';document.body.append(dock);
 
-/* страница разговора: BMOO в полный рост на сцене */
+/* страница разговора: BMO в полный рост на сцене */
 const baseChat=V.chat;
 V.chat=()=>{const b=baseChat();return{html:b.html,init(r){b.init(r);
-  const h=$('h1',r);h.insertAdjacentHTML('beforebegin',`<div class="stage">${faceSvg()}</div>`);h.textContent='BMOO';
+  const h=$('h1',r);h.insertAdjacentHTML('beforebegin',`<div class="stage">${faceSvg()}</div>`);h.textContent='BMO';
   if(window.askPersik){$('#t').value=window.askPersik;window.askPersik='';$('#send').click()}}}};
 
-/* главная: большой баннер с BMOO и цветные плитки разделов */
+/* главная: большой баннер с BMO и цветные плитки разделов */
 const homeBase=V.home;
 V.home=()=>{const b=homeBase(),h=new Date().getHours(),hi=h<5?'Не спится?':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   const tiles=[['chat','chat','Поговори','живой разговор с разбором'],['lessons','book','Уроки','по порядку, с тестами'],['videos','play','Видео','уроки, шоу, сериалы'],['words','words','10 000 слов','учить и искать']];
-  const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMOO</button></div>${faceSvg()}</section>
+  const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMO</button></div>${faceSvg()}</section>
   <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}"><img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt=""><b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
   return{html:hero+b.html,init(r){b.init(r);$$('[data-h]',r).forEach(x=>x.onclick=()=>location.hash=x.dataset.h)}}};

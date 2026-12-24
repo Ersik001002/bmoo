@@ -1,4 +1,4 @@
-/* ---------- быстрый и внятный BMOO: выбор модели, ответ по мере написания, живой разговор, голоса ---------- */
+/* ---------- быстрый и внятный BMO: выбор модели, ответ по мере написания, живой разговор, голоса ---------- */
 const TGT=window.TARGET==='ko'?{name:'Korean',code:'ko-KR',hello:'안녕하세요'}:{name:'English',code:'en-US',hello:'Hello'};
 const UILANG=()=>S.ui&&S.ui!=='ru'?langName(S.ui):'Russian';
 // быстрые модели для разговора, сильная бесплатная для разборов; если одной нет или кончился лимит, берём следующую
@@ -43,7 +43,7 @@ async function aiStream(parts,system,history,onText){
 }
 
 /* коротко и по делу: сначала ответ на то, что спросили */
-const brain=(live)=>`You are BMOO, a small cheerful robot who is a brilliant ${TGT.name} teacher and a very smart assistant. Never use emoji.
+const brain=(live)=>`You are BMO, a small cheerful robot who is a brilliant ${TGT.name} teacher and a very smart assistant. Never use emoji.
 MOST IMPORTANT: answer exactly what the student just said or asked, directly, first. Stay on their topic. Never change the subject, never push the lesson plan unless they ask about studying.
 LANGUAGE: reply in the language of the student's last message (Russian to Russian, ${TGT.name} to ${TGT.name}, Kazakh to Kazakh, Korean to Korean, any language to the same language). ${S.lang!=='auto'?'They chose this language for explanations: '+S.lang+'.':'If it is unclear, use '+UILANG()+'.'} When they practise ${TGT.name}, speak ${TGT.name} suited to level ${S.level} and explain mistakes in ${UILANG()}.
 LENGTH: ${live?'spoken conversation, one to three short sentences':'short and clear, two to five sentences; go long only when asked for detail, a plan or an analysis'}.
@@ -73,7 +73,7 @@ say=function(t,rate=S.rate){hush();if(!window.speechSynthesis)return toast('Эт
   if(S.live&&S.key&&navigator.onLine&&t.length>=25)return liveSay(t,rate).catch(()=>chunksOf(t).forEach(c=>speakChunk(c,rate)));
   chunksOf(t).forEach(c=>speakChunk(c,rate))};
 
-/* ---------- живой разговор: голос идёт к BMOO непрерывно, он отвечает вслух, его можно перебить ---------- */
+/* ---------- живой разговор: голос идёт к BMO непрерывно, он отвечает вслух, его можно перебить ---------- */
 let live=null;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
@@ -124,7 +124,7 @@ async function startLive(){
 /* ---------- страница разговора ---------- */
 if(S.scene&&SCENES.includes(S.scene))scene=S.scene;
 const bubble2=m=>bubble(m);
-V.chat=()=>({html:`<h1>Разговор с BMOO</h1>${navigator.onLine?'':'<p class="mute">Нет интернета: учитель ответит, когда появится связь. Слова и уроки работают и так.</p>'}
+V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p class="mute">Нет интернета: учитель ответит, когда появится связь. Слова и уроки работают и так.</p>'}
   <div class="row mt"><button class="go big" id="call">[[mic]] Живой разговор</button></div><p class="mute mt" id="livehint">Нажми и просто говори на любом языке.</p>
   <div class="chat mt" id="ch">${S.chat.map(bubble2).join('')||`<div class="mute">Напиши «${TGT.hello}» или спроси что угодно.</div>`}</div>
   <div class="row mt"><textarea id="t" placeholder="Пиши на любом языке" style="min-height:64px"></textarea></div>

@@ -1,7 +1,7 @@
 /* ---------- журнал занятий: когда зашёл, что делал, сколько учился. Хранится без срока ---------- */
 S.log=S.log||{};
 const hhmm=(d=new Date())=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-const SECTION={home:'Главная',chat:'Разговор с BMOO',words:'Слова',translate:'Переводчик',lessons:'Уроки',videos:'Видео',dialogs:'Диалоги',music:'Музыка',cinema:'Кино',case:'Кейс',materials:'Материалы',review:'Повторение',exam:'Экзамены',ielts:'Экзамен',games:'Игры',calendar:'Календарь',stats:'Прогресс',tools:'Калькулятор',settings:'Настройки',timer:'Таймер',journal:'Журнал'};
+const SECTION={home:'Главная',chat:'Разговор с BMO',words:'Слова',translate:'Переводчик',lessons:'Уроки',videos:'Видео',dialogs:'Диалоги',music:'Музыка',cinema:'Кино',case:'Кейс',materials:'Материалы',review:'Повторение',exam:'Экзамены',ielts:'Экзамен',games:'Игры',calendar:'Календарь',stats:'Прогресс',tools:'Калькулятор',settings:'Настройки',timer:'Таймер',journal:'Журнал'};
 function whatNow(){const h=location.hash.slice(1)||'home';let what=SECTION[h]||h;
   if(h==='videos'&&openVideo){const v=findVideo(openVideo)[1];const x=S.videos[openVideo];if(v)what='Видео: '+v.title+(x?.t?' (до '+fmt(x.t)+')':'')}
   if(h==='lessons'&&openLesson!==null&&COURSE[openLesson])what='Урок: '+COURSE[openLesson][1];

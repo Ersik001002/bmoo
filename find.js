@@ -21,7 +21,7 @@ function find(q){
 const web=(kind,title,url)=>({kind,title,go:()=>window.open(url+encodeURIComponent(box.querySelector('input').value.trim()),'_blank','noopener')});
 function show(){const q=low(box.querySelector('input').value.trim());
   acts=q?[...find(q),web('Интернет','Найти в Google','https://www.google.com/search?q='),web('Интернет','Найти на YouTube','https://www.youtube.com/results?search_query='),
-    {kind:'BMOO',title:'Спросить BMOO',go:()=>{const v=box.querySelector('input').value.trim();location.hash='chat';setTimeout(()=>{const t=$('#t');if(t){t.value=v;$('#send')?.click()}},200)}}]:index.filter(x=>x.kind==='Раздел');
+    {kind:'BMO',title:'Спросить BMO',go:()=>{const v=box.querySelector('input').value.trim();location.hash='chat';setTimeout(()=>{const t=$('#t');if(t){t.value=v;$('#send')?.click()}},200)}}]:index.filter(x=>x.kind==='Раздел');
   box.querySelector('.fres').innerHTML=acts.map((a,i)=>`<button class="item ${i?'':'on'}" data-i="${i}"><span><b translate="no">${esc(a.title)}</b><small>${a.kind==='Слово'?esc(a.extra):a.kind}</small></span></button>`).join('')}
 const close=()=>{if(box)box.hidden=true};
 function run(i){const a=acts[i];if(!a)return;a.go();close()}

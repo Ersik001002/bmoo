@@ -31,10 +31,10 @@ report=()=>({...baseReport(),marks:marks(),stuck:stuck().map(x=>x.text),lessonsP
 const baseAssess=assess;
 assess=()=>{const m=marks();return[...(m?[Object.entries(m).map(([k,v])=>`${k}: ${v===null?'нет тестов':v+' из 10'}`).join('. ')+'.']:[]),...baseAssess().filter(x=>!x.startsWith('Оценка за занятия')),...stuck().map(x=>x.text)]};
 
-/* карточка на главной: BMOO сам замечает проблему */
+/* карточка на главной: BMO сам замечает проблему */
 const homeBeforeCoach=V.home;
 V.home=()=>{const b=homeBeforeCoach(),list=stuck().slice(0,3),m=marks();
-  const card=m||list.length?`<div class="box mt"><b>BMOO замечает</b>${m?`<div class="stats" style="margin-top:8px">${Object.entries(m).map(([k,v])=>`<div><b>${v??'–'}</b>${k}${v===null?'':', из 10'}</div>`).join('')}</div>`:''}
+  const card=m||list.length?`<div class="box mt"><b>BMO замечает</b>${m?`<div class="stats" style="margin-top:8px">${Object.entries(m).map(([k,v])=>`<div><b>${v??'–'}</b>${k}${v===null?'':', из 10'}</div>`).join('')}</div>`:''}
     ${list.map((x,i)=>`<p class="mt">${esc(x.text)}</p><button class="mt" data-fix="${i}">${x.label}</button>`).join('')}<div class="row mt"><button class="go" id="helpme">Мне трудно, помоги</button></div></div>`:'';
   return{html:b.html.replace('<h2>Что делать дальше</h2>',card+'<h2>Что делать дальше</h2>'),init(r){b.init(r);
     $$('[data-fix]',r).forEach(btn=>btn.onclick=()=>{const go=list[btn.dataset.fix].go;if(go.startsWith('lesson:')){openLesson=+go.slice(7);location.hash='lessons'}else location.hash=go});

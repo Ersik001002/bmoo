@@ -16,7 +16,7 @@ deckWords=d=>(CORE_TH[d]||TH[d]||beforeDeck(d)).map(x=>[x[0],x[1]]);
 allWords=()=>{const m=new Map();DICT.forEach(([e,,r])=>{if(S.srs[e])m.set(e,[e,r])});[...Object.values(TH),...Object.values(CORE_TH),S.my].forEach(l=>l.forEach(([e,r])=>m.set(e,[e,r])));Object.keys(WORDS).forEach(k=>parse(WORDS[k]).forEach(([e,r])=>m.set(e,[e,r])));return[...m.values()]};
 
 const exOf=w=>{const ids=EXI[w]||EXI[String(w).toLowerCase()]||[];return ids.map(i=>EXS[i])};
-const exHtml=w=>{const list=exOf(w);return(list.length?list.map(([e,r])=>`<div class="ex1"><button class="sp" data-say="${esc(e)}" aria-label="Произнести">[[sound]]</button><div><div>${esc(e)}</div><small>${esc(r)}</small></div></div>`).join(''):'<p class="mute small">Готовых примеров для этого слова нет.</p>')+`<button class="small" data-more="${esc(w)}">[[spark]] Ещё примеры и объяснение от BMOO</button><div class="pre mt"></div>`};
+const exHtml=w=>{const list=exOf(w);return(list.length?list.map(([e,r])=>`<div class="ex1"><button class="sp" data-say="${esc(e)}" aria-label="Произнести">[[sound]]</button><div><div>${esc(e)}</div><small>${esc(r)}</small></div></div>`).join(''):'<p class="mute small">Готовых примеров для этого слова нет.</p>')+`<button class="small" data-more="${esc(w)}">[[spark]] Ещё примеры и объяснение от BMO</button><div class="pre mt"></div>`};
 const row=(e,r,ipa='')=>`<div class="wrow" data-e="${esc(e)}"><div class="whead"><button class="sp" data-say="${esc(e)}" aria-label="Произнести">[[sound]]</button><button class="wmain" data-open="${esc(e)}"><b>${esc(e)}</b>${ipa?`<i>${esc(ipa)}</i>`:''}<span>${esc(r)}</span></button><button class="sp ${S.my.some(x=>x[0]===e)?'on':''}" data-add="${esc(e)}" data-r="${esc(r)}" aria-label="В мои слова">${S.my.some(x=>x[0]===e)?'[[check]]':'+'}</button></div><div class="wmore" hidden></div></div>`;
 function wordClicks(e){
   const t=e.target.closest('button');if(!t)return;
@@ -63,7 +63,7 @@ const foldPage=()=>{
     init(){const take=()=>{const l=deckWords(foldSet),fresh=l.filter(x=>!(S.srs[x[0]]?.iv>=21));return(fresh.length?fresh:l).slice(0,+$('#fn').value)};
       $('#fs').onchange=e=>foldSet=e.target.value;$('#fgo').onclick=()=>{fold={w:take(),col:0,bad:new Set(),res:null};render()};
       $('#fpr').onclick=()=>{const w=take();let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.append(p)}
-        p.innerHTML=`<p>BMOO, метод складывания листа. Заполняй столбики по очереди и загибай предыдущие.</p><table><tr>${[1,2,3,4,5,6,7,8].map(i=>`<th>${i}. ${i%2?'слово':'перевод'}</th>`).join('')}</tr>${w.map(([e])=>`<tr><td>${esc(e)}</td>${'<td></td>'.repeat(7)}</tr>`).join('')}</table>`;window.print()}}};
+        p.innerHTML=`<p>BMO, метод складывания листа. Заполняй столбики по очереди и загибай предыдущие.</p><table><tr>${[1,2,3,4,5,6,7,8].map(i=>`<th>${i}. ${i%2?'слово':'перевод'}</th>`).join('')}</tr>${w.map(([e])=>`<tr><td>${esc(e)}</td>${'<td></td>'.repeat(7)}</tr>`).join('')}</table>`;window.print()}}};
   const{w,col}=fold,toRu=col%2===1; // столбик 0: переписать слово, 1: перевод, 2: слово…
   if(col>=8){const good=w.filter(x=>!fold.bad.has(x[0]));return{html:`<div class="box card"><div class="w">Лист заполнен</div><div>Без ошибок: ${good.length} из ${w.length}</div>${fold.bad.size?`<div class="mute">Повтори: ${[...fold.bad].map(esc).join(', ')}</div>`:''}<div class="row" style="justify-content:center"><button class="go" id="fag">Ещё лист</button></div></div>`,init(){$('#fag').onclick=()=>{fold=null;render()}}}}
   const prev=col===0?0:(col-1)%2;

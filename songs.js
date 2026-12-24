@@ -46,10 +46,10 @@ V.music=()=>{const base=musicBase(),cut=base.html.indexOf('<h2>Разбор пе
     .replace('<p class="mute small mt">Без входа Spotify играет отрывки. Пароль вводится только на сайте самого сервиса.</p>',
       `<div class="box mt"><b>Песня целиком</b><p class="mute small">Окошко выше часто играет только отрывки, даже когда вход выполнен: браузер не передаёт ему аккаунт. Открой песню в самом Spotify, там твой аккаунт работает, а разбор остаётся здесь.</p>
       <div class="row"><input id="sq" placeholder="Песня или исполнитель" style="flex:1;min-width:180px"><button class="go" id="sfind">Найти в Spotify</button><button id="sfull">Открыть то, что в плеере</button><button id="srel">Обновить плеер</button></div></div>`)
-  +`<h2>Разбор песни</h2><p class="mute small">Тексты песен защищены авторским правом, поэтому в приложении их нет. Открой текст на сайте, скопируй и вставь сюда. BMOO разберёт каждую строку: перевод, грамматика, слова.</p>
+  +`<h2>Разбор песни</h2><p class="mute small">Тексты песен защищены авторским правом, поэтому в приложении их нет. Открой текст на сайте, скопируй и вставь сюда. BMO разберёт каждую строку: перевод, грамматика, слова.</p>
   <div class="row mt"><input id="sn" placeholder="Название песни" style="flex:1;min-width:180px"><button id="fnd">Найти текст в интернете</button></div>
   <textarea id="ly" class="mt" rows="6" placeholder="Вставь сюда строки песни">${esc(S.lyr||'')}</textarea>
-  <div class="row mt"><button class="go" id="lt">Разобрать</button><button id="lai">Подробный разбор от BMOO</button><button id="lq">Тест по словам</button></div>
+  <div class="row mt"><button class="go" id="lt">Разобрать</button><button id="lai">Подробный разбор от BMO</button><button id="lq">Тест по словам</button></div>
   <div id="lr" class="mt"></div><div id="lx" class="box pre mt" translate="no" hidden></div><div id="ltest" class="mt"></div>`,
   init(){base.init();
     const win=u=>window.open(u,'spotify','width=520,height=760');
