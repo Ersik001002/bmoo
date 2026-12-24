@@ -50,6 +50,25 @@ async function aiStream(parts,system,history,onText){
 }
 
 /* коротко и по делу: сначала ответ на то, что спросили */
+/* ---------- память: разговор, прошлые дни и то, что BMO заметил об ученике ---------- */
+S.talk=S.talk||{};S.memory=S.memory||[];S.months=S.months||{};S.lessonLog=S.lessonLog||[];
+function keep(text,me){
+  S.chat.push({...(me?{me:1}:{}),text,t:Date.now()});
+  if(!me)return;const d=dstr();S.talk[d]=[...(S.talk[d]||[]),text.slice(0,140)].slice(-30);
+  Object.keys(S.talk).sort().slice(0,-60).forEach(k=>delete S.talk[k]);
+  // по месяцам храним всегда: чтобы и через год было что вспомнить
+  if(text.length>12){const m=d.slice(0,7);S.months[m]=[...(S.months[m]||[]),text.slice(0,100)].slice(-40)}
+}
+function memory(live){
+  const days=Object.keys(S.talk).sort().slice(-10).map(d=>`${d}: ${S.talk[d].slice(-8).join(' | ')}`);
+  const recent=live?S.chat.slice(-24).map(m=>`${m.me?'Student':'You'}: ${String(m.text).slice(0,300)}`):[];
+  return `\nYOUR MEMORY. It is real: use it, continue from it, and never say you cannot remember. If something is not in it, say you do not have it saved.`+
+    (S.memory.length?`\nWhat you know about this student and their style, adapt to it: ${S.memory.join('; ')}`:'')+
+    (S.lessonLog.length?`\nLessons and tests passed, with dates: ${S.lessonLog.slice(-120).map(x=>x.join(' ')).join('; ')}`:'')+
+    (Object.keys(S.months).length?`\nEarlier months, things the student said: ${Object.keys(S.months).sort().slice(-24).map(m=>m+': '+S.months[m].slice(-5).join(' | ')).join('; ')}`:'')+
+    (days.length?`\nWhat the student talked about, by date (today is ${dstr()}):\n${days.join('\n')}`:'')+
+    (recent.length?`\nThe conversation so far, continue it:\n${recent.join('\n')}`:'');
+}
 const brain=(live)=>`You are BMO, a small cheerful robot who is a brilliant ${TGT.name} teacher and a very smart assistant. Never use emoji.
 MOST IMPORTANT: do what was asked, completely. Answer exactly what the student just said or asked, directly, first. Stay on their topic. Never change the subject, never push the lesson plan unless they ask about studying.
 LANGUAGE: ${/^A/.test(S.level||'A0')?'The student is a beginner. Explain in '+UILANG()+' and put the '+TGT.name+' words and phrases inside the explanation, each with a translation and, when it helps, how to pronounce it written in '+UILANG()+' letters. Do not answer with a whole reply in '+TGT.name+' unless they ask to talk only in it.':'Mix '+TGT.name+' at level '+S.level+' with short explanations in '+UILANG()+' for new words.'} ${S.lang!=='auto'?'They chose this language for explanations: '+S.lang+'.':''} If you did not clearly understand what they said, ask them to repeat instead of guessing.
@@ -59,12 +78,13 @@ PLAN: when asked for a study plan, use their deadline, level and hours, and give
 TEST: when asked for a test, write the questions yourself, wait for their answers, then mark each one and explain the mistakes.
 ${MODES[S.mode][1]} Mood: ${mood()}. ${S.swear?'The student is an adult who asked for swearing: casual swearing is welcome, never insulting them, no slurs.':'Keep the language clean.'}
 If they make a real ${TGT.name} mistake, correct it briefly; never invent mistakes. Scenario for practice: ${scene}.
-Never offer leaked exam papers. You remember what this student has already studied: build on it, and tell them when they ask what they covered. Bring up past mistakes only when it helps with the current question. Study data: ${JSON.stringify({...report(),mistakes:S.mistakes.slice(-15).map(m=>m.wrong+" -> "+m.right)})}`;
+Never offer leaked exam papers. You remember what this student has already studied: build on it, and tell them when they ask what they covered. Bring up past mistakes only when it helps with the current question. Study data: ${JSON.stringify({...report(),mistakes:S.mistakes.slice(-15).map(m=>m.wrong+" -> "+m.right)})}${memory(live)}`;
 const chatFormat=()=>`
 Output format, plain text, no JSON at the start:
 first line: one mood tag in square brackets from [happy] [laugh] [sad] [shocked] [think] [confused] [angry] [mischievous] [idle]
 then your reply.
-Then, only if needed, a line containing ### followed by JSON: {"heard":"exact transcript for audio","fixes":[{"wrong":"","right":"","why":"in ${UILANG()}"}],"course":null}
+Then, only if needed, a line containing ### followed by JSON: {"heard":"exact transcript for audio","fixes":[{"wrong":"","right":"","why":"in ${UILANG()}"}],"course":null,"remember":""}
+Put into "remember" one short new fact worth remembering for good about the student (goal, deadline, level, what they like, how they want to be taught, their way of speaking), otherwise leave it empty.
 Fill "course" only when the student asks for a study plan or gives a deadline: {"goal":"","deadline":"YYYY-MM-DD","minutes":120,"method":"","steps":[{"from":1,"to":1,"title":"","do":""}]}. Today is ${dstr()}.`;
 
 /* ---------- голоса: каждый язык своим естественным голосом ---------- */
@@ -91,7 +111,7 @@ async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSiz
   if(j.error)throw Error(j.error.message);
   const l=(j.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>m.name).filter(n=>!/translate|transcribe|robotics/.test(n));
   const rank=n=>/flash.*live|native-audio/.test(n)?3:/live/.test(n)?2:1;return l.sort((a,b)=>rank(b)-rank(a)||b.localeCompare(a))}
-function stopLive(msg){const L=live;if(!L)return;live=null;window.liveTalking=window.liveListening=false;
+function stopLive(msg){const L=live;if(!L)return;live=null;if(L.me?.trim())keep(L.me.trim(),1);if(L.bot?.trim())keep(L.bot.trim());save();window.liveTalking=window.liveListening=false;
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
   const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]] Живой разговор'}const h=$('#livehint');if(h)h.textContent=msg||''}
 addEventListener('hashchange',()=>stopLive());
@@ -121,7 +141,7 @@ async function startLive(){
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
         const s=L.outCtx.createBufferSource();s.buffer=ab;s.connect(L.outCtx.destination);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
-      if(c.turnComplete){if(L.me.trim())S.chat.push({me:1,text:L.me.trim()});if(L.bot.trim())S.chat.push({text:L.bot.trim()});S.chat=S.chat.slice(-60);today().msgs++;save();L.me=L.bot='';
+      if(c.turnComplete){if(L.me.trim())keep(L.me.trim(),1);if(L.bot.trim())keep(L.bot.trim());S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot='';
         const box=$('#ch');if(box){box.innerHTML=S.chat.map(bubble).join('');box.scrollTop=1e9}}};
     ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&!L.noTools){L.noTools=true;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.noTools=false;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
@@ -145,7 +165,7 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
     $$('[data-ask]').forEach(b=>b.onclick=()=>{if(!S.chat.length)return toast('Сначала начни разговор');send({text:b.dataset.ask},b.dataset.ask,b)});
     let sending=false;
     async function send(part,shown){if(sending)return;sending=true;busy=true;hush();window.faceMood?.('think',20000);
-      const history=S.chat.slice(-10).map(m=>({role:m.me?'user':'model',parts:[{text:m.text}]}));
+      const history=S.chat.slice(-30).map(m=>({role:m.me?'user':'model',parts:[{text:m.text}]}));
       const mine=document.createElement('div');mine.className='msg me';mine.textContent=shown;const bot=document.createElement('div');bot.className='msg';bot.textContent='…';
       if(!S.chat.length)box.innerHTML='';box.append(mine,bot);box.scrollTop=1e9;
       let spoken=0;const visible=a=>a.split('###')[0].replace(/^\s*\[[a-z]*\]?\s*/i,'').trim();
@@ -158,7 +178,7 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
         let x={};try{x=JSON.parse(all.split('###')[1].replace(/```(json)?/g,'').trim())}catch(e){}
         const fixes=(x.fixes||[]).filter(f=>f.wrong);
         if(x.course?.steps?.length){S.course={...x.course,start:dstr(),minutes:Math.min(600,Math.max(15,+x.course.minutes||S.minutes))};S.minutes=S.course.minutes;toast('Курс сохранён, он на странице «Сегодня»')}
-        S.chat.push({me:1,text:x.heard||shown},{text:reply,fixes});S.chat=S.chat.slice(-60);S.mistakes.push(...fixes);S.mistakes=S.mistakes.slice(-200);today().msgs++;save();
+        keep(x.heard||shown,1);keep(reply);S.chat[S.chat.length-1].fixes=fixes;S.chat=S.chat.slice(-200);if(x.remember&&!S.memory.includes(x.remember))S.memory=[...S.memory,String(x.remember).slice(0,160)].slice(-60);S.mistakes.push(...fixes);S.mistakes=S.mistakes.slice(-200);today().msgs++;save();
         if(S.live)say(reply);else chunksOf(reply.slice(spoken)).forEach(c=>speakChunk(c,S.rate));
         if(box.isConnected){box.innerHTML=S.chat.map(bubble2).join('');box.scrollTop=1e9;wire()}
       }catch(e){bot.textContent=e.message;toast(e.message)}finally{sending=false;busy=false}}

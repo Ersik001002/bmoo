@@ -29,7 +29,7 @@ V.lessons=()=>{
   <h2>Примеры: нажми, послушай, повтори</h2><div class="list">${ex.map(([e,r])=>`<button class="item" data-say="${esc(e)}"><span class="num">[[sound]]</span><span><b>${esc(e)}</b><small>${esc(r)}</small></span></button>`).join('')}</div>
   <div class="row mt"><button id="five">Объясни проще</button><button id="now" class="go">Сдать тест сейчас</button><button id="later">Позже</button></div><div id="lq" class="mt"></div>`,
   init(){$('#bk').onclick=()=>{openLesson=null;render()};$$('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
-    $('#now').onclick=()=>quizUI($('#lq'),lessonQs(c),'Урок '+(i+1),pct=>{S.lessons[i]=Math.max(S.lessons[i]||0,pct);today().done.grammar=1;save()});
+    $('#now').onclick=()=>quizUI($('#lq'),lessonQs(c),'Урок '+(i+1),pct=>{S.lessons[i]=Math.max(S.lessons[i]||0,pct);(S.lessonLog=S.lessonLog||[]).push([dstr(),c[1],pct+'%']);S.lessonLog=S.lessonLog.slice(-500);today().done.grammar=1;save()});
     $('#later').onclick=()=>{toast('Тест никуда не денется: урок останется непройденным');openLesson=null;render()};
     $('#five').onclick=()=>{window.askPersik='Объясни тему «'+c[1]+'» как пятилетнему, с примерами';location.hash='chat'}}};
 };
