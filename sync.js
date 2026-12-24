@@ -43,7 +43,15 @@ async function start(){
   const take=(window.BMO_CONFIRM||confirm)('В твоём аккаунте уже есть сохранённый прогресс. Загрузить его на это устройство?\n\n«Отмена» оставит то, что на устройстве, и заменит им прогресс в аккаунте.');
   if(take){mark(got.at,got.data);return apply(got.data)}
   return upload()}
-function signed(u){user=u;sent='';if(u)start();else status('');if(location.hash==='#settings')render()}
+/* при первом открытии предлагаем войти; «Позже» больше не спрашивает */
+function welcome(){
+  if($('#welcome')||localStorage.getItem('bmoo_cloud_later')||location.hostname==='127.0.0.1')return;
+  const d=document.createElement('div');d.id='welcome';
+  d.innerHTML='<div class="wbox" role="dialog" aria-modal="true" aria-label="Вход"><h2>Сохранить прогресс?</h2><p>Войди через Google, и уроки, слова, часы и место в видео не пропадут после очистки или смены телефона.</p><button type="button" class="go big">Войти через Google</button><button type="button" class="later">Позже</button><p class="small"><b>Без входа прогресс не сохраняется в облаке:</b> он останется только на этом устройстве и пропадёт, если очистить данные, сбросить или сменить телефон. Войти можно позже в «Настройках».</p><p class="small mute">При входе прогресс хранится в облаке, его может видеть владелец приложения. Ключ ИИ и фильмы не отправляются.</p></div>';
+  d.querySelector('.go').onclick=()=>cloud.login().catch(e=>toast('Войти не получилось: '+(e.code||e.message)));
+  d.querySelector('.later').onclick=()=>{localStorage.setItem('bmoo_cloud_later','1');d.remove()};
+  document.body.append(d)}
+function signed(u){user=u;sent='';if(u){$('#welcome')?.remove();start()}else{status('');welcome()}if(location.hash==='#settings')render()}
 
 async function connect(){
   if(cloud)return cloud.watch(signed);

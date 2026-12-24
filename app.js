@@ -201,8 +201,8 @@ V.stats=()=>{
   return {html:`<h1>Прогресс</h1><div class="stats"><div><b>${streak()}</b>дней подряд</div><div><b>${learned()}</b>слов выучено</div><div><b>${Object.keys(S.srs).length}</b>слов в работе</div><div><b>${Object.values(S.videos).filter(v=>v.done).length}</b>видео досмотрено</div></div>
   <h2>Как ты учишься</h2><div class="box">${assess().map(x=>`<p>${esc(x)}</p>`).join('')}<button class="go mt" id="coach">Разбор и план от BMO</button><div id="plan" class="pre mt">${md(S.advice||'')}</div></div>
   <h2>Дни занятий за полгода</h2><div class="heat">${cells}</div>
-  <h2>Последние дни</h2><table>${week.map(([k,v])=>`<tr><td>${k}</td><td>${fmt(v.sec)}</td><td>${Object.values(v.done).filter(Boolean).length} заданий</td><td>${v.words} слов, ${v.msgs} реплик</td></tr>`).join('')}</table>
-  <h2>Результаты тестов</h2><table>${S.scores.slice(-20).reverse().map(x=>`<tr><td>${x.d}</td><td>${esc(x.what)}</td><td><b>${esc(x.score)}</b></td></tr>`).join('')||'<tr><td class="mute">Пока нет. Сдай экзамен или пробный IELTS.</td></tr>'}</table>
+  <h2>Последние дни</h2><table>${week.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmt(v.sec)}</td><td>${Object.values(v.done).filter(Boolean).length} заданий</td><td>${esc(v.words)} слов, ${esc(v.msgs)} реплик</td></tr>`).join('')}</table>
+  <h2>Результаты тестов</h2><table>${S.scores.slice(-20).reverse().map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(x.what)}</td><td><b>${esc(x.score)}</b></td></tr>`).join('')||'<tr><td class="mute">Пока нет. Сдай экзамен или пробный IELTS.</td></tr>'}</table>
   <h2>Мои ошибки из разговоров</h2>${S.mistakes.slice(-30).reverse().map(fixHtml).join('')||'<div class="mute">Здесь появятся ошибки, которые найдёт ИИ.</div>'}`,
   init(){$('#coach').onclick=e=>aiCoach(e.target)}};
 };

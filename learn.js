@@ -59,7 +59,7 @@ V.videos=()=>{
       $('#vl').onclick=()=>{S.pending=[...new Set([...(S.pending||[]),v.id])];save();toast('Напомню на странице «Сегодня»')};
       $('#vt').onclick=e=>videoTest(v,e.target);
       if($('#vr'))$('#vr').onclick=()=>quizUI($('#vq'),S.vtests[v.id],'Видео '+v.title)}}}
-  return{html:`<h1>Видео</h1><div class="row mt"><button onclick="S.testSrc='video';save();location.hash='exam'">Большой тест по просмотренному</button></div><div class="chips mt">${names.map(k=>`<button data-g="${esc(k)}" class="${k===tab?'on':''}">${BL[k]?'Бебрис '+k:k}</button>`).join('')}</div>
+  return{html:`<h1>Видео</h1><div class="row mt"><button data-bigvideo>Большой тест по просмотренному</button></div><div class="chips mt">${names.map(k=>`<button data-g="${esc(k)}" class="${k===tab?'on':''}">${BL[k]?'Бебрис '+k:k}</button>`).join('')}</div>
   <p class="mute small mt">Посмотрено ${list.filter(v=>S.videos[v.id]?.done).length} из ${list.length}. ${BL[tab]?'Темы определены по расшифровке начала урока, возможны неточности.':''}</p>
   <div class="list mt">${list.map(v=>{const x=S.videos[v.id],p=x?.done?100:x?.d?x.seen/x.d*100:0;return`<button class="item vrow" data-v="${v.id}"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt=""><span><b>${v.n}. ${esc(v.title)}</b><small>${esc(v.topic)}</small><small>${v.min?v.min+' мин · ':''}${seenText(v.id)}</small><span class="bar"><i style="width:${p||0}%"></i></span></span></button>`}).join('')||'<p class="mute">Пусто. Добавь ссылку ниже.</p>'}</div>
   <h2>Добавить своё видео</h2><div class="row"><input id="url" placeholder="Ссылка YouTube" style="flex:1;min-width:200px"><button id="add">Добавить</button></div>`,
@@ -126,3 +126,5 @@ const prevIelts=V.ielts;
 V.ielts=()=>{const b=prevIelts();return{html:b.html+`<h2>Готовые задания без интернета</h2><div class="row">${MINI.map((t,i)=>`<button data-mini="${i}">${t.kind==='reading'?'[[book]]':'[[sound]]'} ${esc(t.title)}</button>`).join('')}</div><div id="mini" class="mt"></div>`,
   init(r){b.init(r);$$('[data-mini]').forEach(btn=>btn.onclick=()=>{const t=MINI[btn.dataset.mini];$('#mini').innerHTML=(t.kind==='listening'?'<button class="go" id="mp">[[play]] Прослушать</button>':`<div class="box pre">${esc(t.text)}</div>`)+'<div id="mq" class="mt"></div>';
     if($('#mp'))$('#mp').onclick=()=>say(t.text,.95);quizUI($('#mq'),t.questions,'IELTS '+t.title,()=>today().done.ielts=1)})}}};
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-bigvideo]')){S.testSrc='video';save();location.hash='exam'}});

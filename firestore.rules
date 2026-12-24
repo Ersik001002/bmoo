@@ -2,7 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/progress/{doc} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && (
+        (doc == 'head' && request.resource.data.keys().hasOnly(['n', 'at']) && request.resource.data.n is int && request.resource.data.n <= 10) ||
+        (doc.matches('p[0-9]') && request.resource.data.keys().hasOnly(['data']) && request.resource.data.data is string && request.resource.data.data.size() <= 300000)
+      );
     }
   }
 }

@@ -37,8 +37,9 @@ function embedOf(u){let m;if(m=u.match(/open\.spotify\.com\/(?:intl-\w+\/)?(trac
   if(m=u.match(/music\.yandex\.\w+\/album\/(\d+)/))return`https://music.yandex.ru/iframe/album/${m[1]}`;return null}
 let song=null;
 V.music=()=>{song=song||S.song||embedOf('https://open.spotify.com/artist/'+ARTISTS[0][1]);
+  if(!/^https:\/\//.test(song))song=embedOf('https://open.spotify.com/artist/'+ARTISTS[0][1]);
   return{html:`<h1>Музыка</h1><div class="chips mt">${ARTISTS.map(([n,id])=>`<button data-ar="${id}">${n}</button>`).join('')}</div>
-  <iframe id="spf" class="spot mt" src="${song}" title="Плеер" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+  <iframe id="spf" class="spot mt" src="${esc(song)}" title="Плеер" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
   <div class="row mt"><input id="slink" placeholder="Ссылка на песню, альбом или плейлист Spotify / Яндекс Музыки" style="flex:1;min-width:220px"><button id="sadd">Открыть</button></div>
   <div class="row mt"><a class="btn" href="https://accounts.spotify.com/login" target="_blank" rel="noopener">Войти в Spotify</a><a class="btn" href="https://passport.yandex.ru/auth" target="_blank" rel="noopener">Войти в Яндекс</a></div>
   <p class="mute small mt">Без входа Spotify играет отрывки. Пароль вводится только на сайте самого сервиса.</p>
