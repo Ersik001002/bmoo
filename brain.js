@@ -33,8 +33,15 @@ ai=async function(parts,{system,json,history=[],video,fast}={}){
   if(!json)return text;
   try{return JSON.parse(text.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw Error('ИИ прислал неполный ответ, нажми ещё раз')}
 };
+const DEEP=/(план|расписани|программу обучения|ielts|айелтс|проанализир|анализ|разбор|найди|поищи|информаци|инсайд|новост|подготов|стратеги|составь|сделай тест|придумай тест|plan|schedule)/i;
 async function aiStream(parts,system,history,onText){
-  const r=await gemini(FAST,{contents:[...history,{role:'user',parts}],systemInstruction:{parts:[{text:system}]},safetySettings:safety()},'streamGenerateContent');
+  const deep=DEEP.test(parts.map(p=>p.text||'').join(' '));
+  const body={contents:[...history,{role:'user',parts}],systemInstruction:{parts:[{text:system}]},safetySettings:safety()};
+  let r;
+  if(deep){toast('Думаю подробнее, это чуть дольше');
+    try{r=await gemini(SMART,{...body,tools:[{google_search:{}}]},'streamGenerateContent')}
+    catch(e){r=await gemini(SMART,body,'streamGenerateContent').catch(()=>gemini(FAST,body,'streamGenerateContent'));toast('Поиск Google сейчас недоступен, отвечаю без него')}}
+  else r=await gemini(FAST,body,'streamGenerateContent');
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',all='';
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
     const lines=buf.split('\n');buf=lines.pop();
@@ -44,9 +51,12 @@ async function aiStream(parts,system,history,onText){
 
 /* коротко и по делу: сначала ответ на то, что спросили */
 const brain=(live)=>`You are BMO, a small cheerful robot who is a brilliant ${TGT.name} teacher and a very smart assistant. Never use emoji.
-MOST IMPORTANT: answer exactly what the student just said or asked, directly, first. Stay on their topic. Never change the subject, never push the lesson plan unless they ask about studying.
-LANGUAGE: reply in the language of the student's last message (Russian to Russian, ${TGT.name} to ${TGT.name}, Kazakh to Kazakh, Korean to Korean, any language to the same language). ${S.lang!=='auto'?'They chose this language for explanations: '+S.lang+'.':'If it is unclear, use '+UILANG()+'.'} When they practise ${TGT.name}, speak ${TGT.name} suited to level ${S.level} and explain mistakes in ${UILANG()}.
-LENGTH: ${live?'spoken conversation, one to three short sentences':'short and clear, two to five sentences; go long only when asked for detail, a plan or an analysis'}.
+MOST IMPORTANT: do what was asked, completely. Answer exactly what the student just said or asked, directly, first. Stay on their topic. Never change the subject, never push the lesson plan unless they ask about studying.
+LANGUAGE: ${/^A/.test(S.level||'A0')?'The student is a beginner. Explain in '+UILANG()+' and put the '+TGT.name+' words and phrases inside the explanation, each with a translation and, when it helps, how to pronounce it written in '+UILANG()+' letters. Do not answer with a whole reply in '+TGT.name+' unless they ask to talk only in it.':'Mix '+TGT.name+' at level '+S.level+' with short explanations in '+UILANG()+' for new words.'} ${S.lang!=='auto'?'They chose this language for explanations: '+S.lang+'.':''} If you did not clearly understand what they said, ask them to repeat instead of guessing.
+LENGTH: ${live?'spoken conversation, a few short sentences':'short and clear, two to five sentences'}. This limit does NOT apply when they ask for a plan, a test, an analysis, a text explanation or information: then give the complete, detailed result.
+HOW YOU TEACH: you are a teacher, not just a chat partner. When they want to say something, do not dictate the finished text for them to repeat: give the pattern and the key words, let them try, then correct. Give a hint only as much as needed: first the rule or a key word, the full answer only if they ask for it. When they ask about a text or a phrase, explain it piece by piece: meaning, grammar, how to say it.
+PLAN: when asked for a study plan, use their deadline, level and hours, and give a concrete plan week by week and day by day: what to do, for how many minutes, with which section of this app (lessons, words, videos, tests, IELTS), and a checkpoint each week. Say honestly what result is realistic in that time. Do not only ask questions back: if something is unknown, assume it and say so.
+TEST: when asked for a test, write the questions yourself, wait for their answers, then mark each one and explain the mistakes.
 ${MODES[S.mode][1]} Mood: ${mood()}. ${S.swear?'The student is an adult who asked for swearing: casual swearing is welcome, never insulting them, no slurs.':'Keep the language clean.'}
 If they make a real ${TGT.name} mistake, correct it briefly; never invent mistakes. Scenario for practice: ${scene}.
 Never offer leaked exam papers. You remember what this student has already studied: build on it, and tell them when they ask what they covered. Bring up past mistakes only when it helps with the current question. Study data: ${JSON.stringify({...report(),mistakes:S.mistakes.slice(-15).map(m=>m.wrong+" -> "+m.right)})}`;
@@ -98,7 +108,7 @@ async function startLive(){
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
-      systemInstruction:{parts:[{text:brain(true)}]},inputAudioTranscription:{},outputAudioTranscription:{},
+      systemInstruction:{parts:[{text:brain(true)}]},...(L.noTools?{}:{tools:[{googleSearch:{}}]}),inputAudioTranscription:{},outputAudioTranscription:{},
       realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_HIGH',prefixPaddingMs:20,silenceDurationMs:150}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
       if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
@@ -113,7 +123,7 @@ async function startLive(){
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
       if(c.turnComplete){if(L.me.trim())S.chat.push({me:1,text:L.me.trim()});if(L.bot.trim())S.chat.push({text:L.bot.trim()});S.chat=S.chat.slice(-60);today().msgs++;save();L.me=L.bot='';
         const box=$('#ch');if(box){box.innerHTML=S.chat.map(bubble).join('');box.scrollTop=1e9}}};
-    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&i+1<Math.min(3,models.length))return connect(i+1);stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
+    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&!L.noTools){L.noTools=true;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.noTools=false;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
     proc.onaudioprocess=e=>{if(live===L&&L.ws.readyState===1)L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(e.inputBuffer.getChannelData(0))),mimeType:'audio/pcm;rate=16000'}}}))};
