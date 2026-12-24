@@ -49,7 +49,7 @@ LANGUAGE: reply in the language of the student's last message (Russian to Russia
 LENGTH: ${live?'spoken conversation, one to three short sentences':'short and clear, two to five sentences; go long only when asked for detail, a plan or an analysis'}.
 ${MODES[S.mode][1]} Mood: ${mood()}. ${S.swear?'The student is an adult who asked for swearing: casual swearing is welcome, never insulting them, no slurs.':'Keep the language clean.'}
 If they make a real ${TGT.name} mistake, correct it briefly; never invent mistakes. Scenario for practice: ${scene}.
-Never offer leaked exam papers. Study data, use only when they ask about progress or a plan: ${JSON.stringify({...report(),mistakes:undefined})}`;
+Never offer leaked exam papers. You remember what this student has already studied: build on it, and tell them when they ask what they covered. Bring up past mistakes only when it helps with the current question. Study data: ${JSON.stringify({...report(),mistakes:S.mistakes.slice(-15).map(m=>m.wrong+" -> "+m.right)})}`;
 const chatFormat=()=>`
 Output format, plain text, no JSON at the start:
 first line: one mood tag in square brackets from [happy] [laugh] [sad] [shocked] [think] [confused] [angry] [mischievous] [idle]

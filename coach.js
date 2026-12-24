@@ -26,7 +26,7 @@ function stuck(){
   return out;
 }
 const baseReport=report;
-report=()=>({...baseReport(),marks:marks(),stuck:stuck().map(x=>x.text),lessonsPassed:Object.entries(S.lessons).map(([i,p])=>({lesson:+i+1,percent:p})),
+report=()=>({...baseReport(),marks:marks(),stuck:stuck().map(x=>x.text),lessonsPassed:Object.entries(S.lessons).map(([i,p])=>({lesson:+i+1,title:COURSE[i]?.[1],percent:p})),
   videoProgress:Object.entries(S.videos).slice(-8).map(([id,x])=>({topic:findVideo(id)[1]?.topic||findVideo(id)[1]?.title,watchedMin:Math.round((x.seen||0)/60),done:!!x.done}))});
 const baseAssess=assess;
 assess=()=>{const m=marks();return[...(m?[Object.entries(m).map(([k,v])=>`${k}: ${v===null?'нет тестов':v+' из 10'}`).join('. ')+'.']:[]),...baseAssess().filter(x=>!x.startsWith('Оценка за занятия')),...stuck().map(x=>x.text)]};
