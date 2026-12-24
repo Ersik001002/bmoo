@@ -86,12 +86,12 @@ V.videos=()=>{
   <h2>Добавить своё видео</h2><div class="row"><input class="short" id="url" placeholder="Ссылка YouTube" style="flex:1;min-width:200px"><button id="add">Добавить</button></div>
   <h2>Плейлисты целиком</h2>${PLAYLISTS.map(([n,id])=>`<button data-pl="${id}">${n}</button> `).join('')}`,
   init(r){$$('[data-g]',r).forEach(b=>b.onclick=()=>{tab=b.dataset.g;render()});
-    $$('[data-v]',r).forEach(b=>b.onclick=()=>open(list.find(v=>v[0]===b.dataset.v)));
+    $$('[data-v]',r).forEach(b=>b.onclick=()=>openClip(list.find(v=>v[0]===b.dataset.v)));
     $$('[data-pl]',r).forEach(b=>b.onclick=()=>{stopVideo();$('#stage').innerHTML=`<div class="player"><iframe src="https://www.youtube.com/embed/videoseries?list=${b.dataset.pl}" allowfullscreen allow="autoplay;encrypted-media;picture-in-picture"></iframe></div>`;scrollTo(0,0)});
     $('#add',r).onclick=()=>{const id=ytId($('#url').value);if(!id)return toast('Не похоже на ссылку YouTube');S.own.push([id,'Моё видео '+(S.own.length+1),0]);tab='Мои ссылки';save();render()}}};
 };
 function stopVideo(){clearInterval(poll);playing=false;try{player?.destroy()}catch(e){}player=null}
-function open(v){
+function openClip(v){
   stopVideo();cur=v[0];const st=$('#stage');
   st.innerHTML=`<div class="player"><div id="yt"></div></div><div class="row mt"><b style="flex:1">${esc(v[1])}</b><button id="mk">${S.videos[cur]?.done?'Снять отметку':'Отметить как посмотренное'}</button></div>`;
   scrollTo(0,0);
