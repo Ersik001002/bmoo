@@ -33,14 +33,19 @@ ai=async function(parts,{system,json,history=[],video,fast}={}){
   if(!json)return text;
   try{return JSON.parse(text.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw Error('ИИ прислал неполный ответ, нажми ещё раз')}
 };
+/* просьбы о сведениях и инсайдах: не отмахиваться */
+const HELP_RULE=`\nЕсли просят информацию, инсайды, советы экзаменаторов, свежие новости или разбор про IELTS и что угодно для учёбы: дай это по существу. Никогда не говори, что это не нужно, и не переводи разговор на «давай просто поговорим». Свежее ищи поиском и называй источник и дату. Если поиска нет, скажи это одной фразой, всё равно расскажи, что знаешь, пометь, что могло измениться, и дай официальные сайты: ielts.org, takeielts.britishcouncil.org, ielts.idp.com. Инсайды это открытые советы, критерии оценки, частые темы и типичные ошибки. Украденные настоящие задания не выдавай и честно объясни, что за них аннулируют результат.`;
 const DEEP=/(план|расписани|программу обучения|ielts|айелтс|проанализир|анализ|разбор|найди|поищи|информаци|инсайд|новост|подготов|стратеги|составь|сделай тест|придумай тест|plan|schedule)/i;
 async function aiStream(parts,system,history,onText){
   const deep=DEEP.test(parts.map(p=>p.text||'').join(' '));
-  const body={contents:[...history,{role:'user',parts}],systemInstruction:{parts:[{text:system}]},safetySettings:safety()};
+  const body={contents:[...history,{role:'user',parts}],systemInstruction:{parts:[{text:system+HELP_RULE}]},safetySettings:safety()};
   let r;
   if(deep){toast('Думаю подробнее, это чуть дольше');
-    try{r=await gemini(SMART,{...body,tools:[{google_search:{}}]},'streamGenerateContent')}
-    catch(e){r=await gemini(SMART,body,'streamGenerateContent').catch(()=>gemini(FAST,body,'streamGenerateContent'));toast('Поиск Google сейчас недоступен, отвечаю без него')}}
+    // поиск есть не у каждой модели бесплатного ключа: пробуем умные, потом быстрые, и только потом без поиска
+    const search={...body,tools:[{google_search:{}}]},run=(chain,b)=>gemini(chain,b,'streamGenerateContent');
+    try{r=await run(SMART,search).catch(()=>run(FAST,search))}
+    catch(e){const offline={...body,systemInstruction:{parts:[{text:system+HELP_RULE+'\nСейчас поиск в интернете недоступен.'}]}};
+      r=await run(SMART,offline).catch(()=>run(FAST,offline));toast('Поиск Google сейчас недоступен, отвечаю по своим знаниям')}}
   else r=await gemini(FAST,body,'streamGenerateContent');
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',all='';
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
@@ -128,7 +133,7 @@ async function startLive(){
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
-      systemInstruction:{parts:[{text:brain(true)}]},...(L.noTools?{}:{tools:[{googleSearch:{}}]}),inputAudioTranscription:{},outputAudioTranscription:{},
+      systemInstruction:{parts:[{text:brain(true)+HELP_RULE}]},...(L.noTools?{}:{tools:[{googleSearch:{}}]}),inputAudioTranscription:{},outputAudioTranscription:{},
       realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_HIGH',prefixPaddingMs:20,silenceDurationMs:150}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
       if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
