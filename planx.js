@@ -80,7 +80,9 @@ V.plan=()=>{
     <div class="row mt"><label>Минут в день <select id="xmin">${[30,60,120,240].map(n=>`<option ${n===p.minutes?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>Всего недель <input id="xlen" type="number" min="1" max="104" value="${Math.ceil(p.list.length/7)}" style="width:90px"></label><button id="xsave">Изменить план</button></div>
     ${S.plans.length>1?`<div class="mt">${S.plans.slice(1).map((q,i)=>`<button data-use="${i+1}">Переключить на: ${esc(q.title)}</button>`).join(' ')}</div>`:''}</div>`;
+  const total=Math.ceil(p.list.length/7),have=Object.keys(p.weeks||{}).filter(k=>+k<total).length;
   const mats=`<h2>Материалы недели ${w+1}</h2><button class="go" id="xweek">${m?'Собрать заново':'Найти и собрать материалы'}</button>
+    ${have<total?`<button id="xall">Собрать на весь срок (готово ${have} из ${total})</button>`:`<p class="mute">Материалы собраны на весь срок: ${total} нед.</p>`}
     ${m?weekHtml(m)+'<div class="row mt"><button class="go" id="xtest">Тест по этим материалам</button></div><div id="xq" class="mt"></div>':'<p class="mute">Темы, тренировочные вопросы, слова, грамматика, тексты, задания и тест. Нужен ключ ИИ и интернет.</p>'}`;
   return{html:v.html.replace('<h2>Отчёт и анализ</h2>',mats+'<h2>Отчёт и анализ</h2>').replace('<p class="mt">Пройдено дней',top+'<p class="mt">Пройдено дней'),
   init(root){v.init?.(root);const on=(id,f)=>{if($(id))$(id).onclick=f};
@@ -96,6 +98,10 @@ V.plan=()=>{
     $$('[data-use]',root).forEach(b=>b.onclick=()=>{S.plans.unshift(...S.plans.splice(+b.dataset.use,1));planDay=null;save();render()});
     on('#xweek',async e=>{const b=$('#xweek');b.disabled=true;b.textContent='Ищу и проверяю, это до минуты…';
       try{await buildWeek(p,w);render()}catch(err){toast(err.message);b.disabled=false;b.textContent='Попробовать ещё раз'}});
+    on('#xall',async()=>{const b=$('#xall'),todo=[...Array(total).keys()].filter(k=>!p.weeks?.[k]);b.disabled=true;
+      let n=0;try{for(const k of todo){b.textContent=`Собираю неделю ${k+1} из ${total}…`;await buildWeek(p,k);n++}toast('Готово: все недели собраны')}
+      catch(err){toast(`Собрано ещё ${n}. Дальше не вышло: ${err.message}. Нажми позже, продолжу с этого места.`)}
+      if(location.hash==='#plan')render()});
     on('#xtest',()=>quizUI($('#xq'),m.test,'План, материалы недели '+(w+1)));
   }};
 };
