@@ -1,6 +1,7 @@
 /* ---------- кино: свой фильм и субтитры без задержек ---------- */
 (()=>{
 const film={src:null,name:'',subs:[],ru:[],subName:'',video:null,subFiles:[],shift:0,rate:1,job:0};
+window.film=film; // нужен разговору с BMO о текущей реплике
 const stamp=t=>{const p=t.trim().split(' ')[0].replace(',','.').split(':');return p.reduce((a,b)=>a*60+ +b,0)};
 const clean=t=>t.replace(/<[^>]+>|\{[^}]*\}/g,'').replace(/\\[Nnh]/g,' ').replace(/\s+/g,' ').trim();
 function parse(text){
