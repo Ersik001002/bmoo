@@ -32,7 +32,9 @@ function open(){if(!index)build();
     box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')run(+(box.querySelector('.item.on')?.dataset.i||0));
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const l=[...box.querySelectorAll('.item')],n=(l.findIndex(x=>x.classList.contains('on'))+(e.key==='ArrowDown'?1:-1)+l.length)%l.length;l.forEach((x,i)=>x.classList.toggle('on',i===n));l[n]?.scrollIntoView({block:'nearest'})}}}
   box.hidden=false;const inp=box.querySelector('input');inp.value='';show();inp.focus()}
-const btn=document.createElement('button');btn.id='findbtn';btn.innerHTML='Поиск <kbd>Ctrl K</kbd>';btn.onclick=open;document.body.append(btn);
+const btn=document.createElement('button');btn.id='findbtn';btn.innerHTML='Поиск <kbd>Ctrl K</kbd>';btn.onclick=open;const top=document.createElement('div');top.id='topbtns';
+const gear=document.createElement('a');gear.id='setbtn';gear.href='#settings';gear.innerHTML=ic('gear')+'<span>Настройки</span>';
+top.append(btn,gear);document.body.append(top);
 addEventListener('keydown',e=>{if(e.key==='Escape')return close();
   if(((e.ctrlKey||e.metaKey)&&e.code==='KeyK')||(e.key==='/'&&!e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();open()}});
 addEventListener('hashchange',close);
