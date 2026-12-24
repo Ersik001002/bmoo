@@ -241,5 +241,5 @@ function render(view){
   const v=view?.html?view:V[id]();$('#view').innerHTML=v.html;v.init?.($('#view'));
 }
 function start(){addEventListener('hashchange',()=>{render();scrollTo(0,0)});today();save();render();
-  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js');
+  if('serviceWorker' in navigator&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;let again=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!again){again=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
   if(location.protocol==='file:')toast('Открой через «Запустить.bat», иначе видео не заработают')}

@@ -55,5 +55,5 @@ const homeBase=V.home;
 V.home=()=>{const b=homeBase(),h=new Date().getHours(),hi=h<5?'Не спится?':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   const tiles=[['chat','chat','Поговори','живой разговор с разбором'],['lessons','book','Уроки','по порядку, с тестами'],['videos','play','Видео','уроки, шоу, сериалы'],['words','words','10 000 слов','учить и искать']];
   const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMO</button></div>${faceSvg()}</section>
-  <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}">${S.icons==='flat'?`<i class="pic-ic flatpic tone-${k}">${ic(i)}</i>`:`<img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt="">`}<b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
+  <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}">${S.icons==='flat'||S.icons==='line'?`<i class="pic-ic flatpic tone-${k}">${ic(i)}</i>`:`<img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt="">`}<b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
   return{html:hero+b.html,init(r){b.init(r);$$('[data-h]',r).forEach(x=>x.onclick=()=>location.hash=x.dataset.h)}}};
