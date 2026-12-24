@@ -40,7 +40,7 @@ const dayOf=p=>{const i=p.list.findIndex(x=>!x.done.all);return i<0?p.list.lengt
 function planNote(){
   const p=planNow();if(!p)return'';const d=dayOf(p),x=p.list[d];
   const style=['Speak mostly Russian, one very short English phrase at a time.','Mostly Russian, short simple English sentences with translation.','Half English, half Russian, simple English.','Mostly English, explain hard points in Russian.','Speak English, Russian only if asked.','Speak natural advanced English.','Speak natural advanced English.'][PL.indexOf(x.lv)];
-  return`\nSTUDY PLAN (saved in the app, section «Мой план»): ${p.title}. Today is day ${d+1} of ${p.list.length}, level ${x.lv}. Grammar today: ${COURSE[x.lesson][1]}. Words today: ${x.words.map(i=>DICT[i]?.[0]).join(', ')}. Skill today: ${SKILLS[x.skill][0]}. When the student studies, teach exactly this and help memorize these words. Level of speech for today: ${style}`;
+  return`\nSTUDY PLAN (saved in the app, section «Мой план»): ${p.title}. Today is day ${d+1} of ${p.list.length}, level ${x.lv}. Grammar today: ${COURSE[x.lesson][1]}. Words today: ${x.words.map(i=>DICT[i]?.[0]).join(', ')}. Skill today: ${SKILLS[x.skill][0]}. When the student studies, teach exactly this and help memorize these words. Level of speech for today: ${style} Keep following this plan and this method every day until the last day, in every conversation. YOU run the lesson yourself: explain the grammar with examples, give a short dialogue, give the words, then ask test questions one at a time and check each answer. Never just tell the student what to do on their own.`;
 }
 const memoryBefore=memory;memory=live=>memoryBefore(live)+planNote();
 const streamBefore=aiStream;
@@ -55,6 +55,15 @@ aiStream=async function(parts,system,history,onText){
 };
 
 let planDay=null;
+/* отчёт: что сделано, отставание и результаты тестов именно по плану */
+function planReport(p){
+  const done=p.list.filter(x=>x.done.all).length,start=new Date(p.id);start.setHours(0,0,0,0);
+  const cal=Math.min(p.list.length,Math.floor((Date.now()-start)/864e5)+1),lag=Math.max(0,cal-1-done);
+  const tests=S.scores.filter(t=>String(t.what).startsWith('План')).slice(-30),avg=tests.length?Math.round(tests.reduce((a,t)=>a+parseInt(t.score),0)/tests.length):null;
+  const advice=avg===null?'Сдай тест дня, и здесь появится анализ.':avg<60?'Слабо: повтори слова и грамматику прошлых дней, прежде чем идти дальше.':avg<80?'Неплохо: по 10 минут в день возвращайся к ошибкам в разделе «Повторение».':'Отлично: можно брать темп выше.';
+  return{done,cal,lag,tests,avg,advice};
+}
+const dayTest=x=>[...wordQs(shuffled(x.words).slice(0,10)),...shuffled(lessonQs(COURSE[x.lesson])).slice(0,5)];
 const wordQs=ids=>ids.map(i=>{const[en,,ru]=DICT[i],other=shuffled(DICT.slice(Math.max(0,i-40),i+40).map(w=>w[2]).filter(x=>x!==ru)).slice(0,3);return{q:`Что значит «${en}»?`,o:[ru,...other],a:0}});
 V.plan=()=>{
   const p=planNow(),saved=S.requests.length?`<h2>По твоим просьбам</h2>${S.requests.map(r=>`<details class="box mt"><summary><b>${esc(r.t)}</b> <span class="mute">${esc(r.d)}</span></summary><p style="white-space:pre-wrap">${esc(r.text)}</p></details>`).join('')}`:'';
@@ -72,16 +81,25 @@ V.plan=()=>{
     <div class="row"><button id="pprev" ${d?'':'disabled'}>‹</button><b>День ${d+1}, неделя ${Math.floor(d/7)+1}, уровень ${x.lv}</b><button id="pnext" ${d+1<p.list.length?'':'disabled'}>›</button></div>
     <div class="box mt">${tasks.map(([k,t])=>`<label class="row"><input type="checkbox" data-k="${k}" ${x.done[k]?'checked':''}> <span>${esc(t)}</span></label>`).join('')}
       <div class="row mt"><button id="plesson">Открыть урок</button><a class="chip" href="#videos">Видео</a><a class="chip" href="#chat">BMO</a><button id="pdone" class="go">${x.done.all?'День пройден ✓':'Закончить день'}</button></div></div>
+    <h2>Урок дня: ${esc(c[1])}</h2><div class="box">${esc(c[2])}</div>
+    <h2>Фразы для разговора</h2>${c[3].split(';').map(y=>{const[en,ru]=y.split('=');return`<p><button type="button" class="small" data-say="${esc(en)}">[[sound]]</button> <b>${esc(en)}</b> <span class="mute">${esc(ru||'')}</span></p>`}).join('')}
+    <div class="row mt"><button class="go" id="pteach">Провести урок с BMO</button></div>
     <h2>Слова дня</h2><div class="list">${x.words.map(i=>`<button class="item" data-say="${esc(DICT[i][0])}"><span><b>${esc(DICT[i][0])}</b><small>${esc(DICT[i][2])}</small></span></button>`).join('')}</div>
-    <div class="row mt"><button class="go" id="ptest">Тест по словам дня</button>${test?'<button class="go" id="pweek">Тест за неделю</button>':''}</div><div id="pq" class="mt"></div>${saved}${form}`,
+    <div class="row mt"><button class="go" id="ptest">Тест дня</button>${test?'<button class="go" id="pweek">Тест за неделю</button>':''}</div><div id="pq" class="mt"></div>
+    <h2>Отчёт и анализ</h2>${(()=>{const r=planReport(p);return`<div class="stats"><div><b>${r.done}</b>дней пройдено</div><div><b>${r.lag}</b>дней отставания</div><div><b>${r.avg===null?'—':r.avg+'%'}</b>средний тест</div></div><div class="box mt">${esc(r.advice)}</div>${r.tests.length?`<div class="box mt">${r.tests.slice(-8).reverse().map(t=>`<p>${esc(t.d)}: ${esc(t.what)} — <b>${esc(t.score)}</b></p>`).join('')}</div>`:''}${(p.reports||[]).slice(-14).reverse().map(y=>`<p class="mute">${esc(y.d)}: день ${+y.day} закрыт, выполнено заданий ${+y.tasks} из 6</p>`).join('')}`})()}${saved}${form}`,
   init(root){wire();
     $('#pprev').onclick=()=>{planDay=d-1;render()};$('#pnext').onclick=()=>{planDay=d+1;render()};
     $$('[data-k]',root).forEach(b=>b.onchange=()=>{x.done[b.dataset.k]=b.checked?1:0;save()});
     $$('[data-say]',root).forEach(b=>b.onclick=()=>say(b.dataset.say));
     $('#plesson').onclick=()=>{openLesson=x.lesson;location.hash='lessons'};
-    $('#pdone').onclick=()=>{x.done.all=1;planDay=null;save();render();scrollTo(0,0);toast('День засчитан')};
-    $('#ptest').onclick=()=>quizUI($('#pq'),wordQs(x.words),'План, слова дня '+(d+1));
+    $('#pdone').onclick=()=>{x.done.all=1;(p.reports=p.reports||[]).push({d:dstr(),day:d+1,tasks:['words','grammar','skill','video','read','talk'].filter(k=>x.done[k]).length});planDay=null;save();render();scrollTo(0,0);toast('День засчитан')};
+    $('#ptest').onclick=()=>quizUI($('#pq'),dayTest(x),'План, тест дня '+(d+1));
+    $('#pteach').onclick=()=>{location.hash='chat';setTimeout(()=>{const t=$('#t');if(t){t.value=`Проведи урок по плану: день ${d+1}. Объясни тему, дай диалог, слова и потом проверь меня по одному вопросу.`;$('#send').click()}},200)};
     if($('#pweek'))$('#pweek').onclick=()=>{const week=p.list.slice(Math.floor(d/7)*7,d+1);quizUI($('#pq'),[...wordQs(shuffled(week.flatMap(y=>y.words)).slice(0,15)),...week.flatMap(y=>lessonQs(COURSE[y.lesson]).slice(0,1))],'План, тест недели '+(Math.floor(d/7)+1))};
   }};
 };
 GROUPS[0][1].splice(1,0,['plan','cal','Мой план']);
+const homeBeforePlan=V.home;
+V.home=()=>{const v=homeBeforePlan(),p=planNow();if(!p)return v;const d=dayOf(p),x=p.list[d],r=planReport(p);
+  const card=`<div class="box mt"><b>Сегодня по плану: день ${d+1} из ${p.list.length}</b><p>${esc(COURSE[x.lesson][1])}. Слов: ${x.words.length}. ${esc(SKILLS[x.skill][0])}.${r.lag?` Отставание: ${r.lag} дн.`:''}</p><a class="chip" href="#plan">Открыть план</a></div>`;
+  return{html:v.html.replace('</h1>','</h1>'+card),init:el=>v.init?.(el)}};
