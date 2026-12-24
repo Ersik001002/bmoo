@@ -95,11 +95,13 @@ V.settings=()=>{const b=settingsBefore();return{html:`<h1>Настройки</h1
   <label class="row">Объясняет на <input class="short" id="lg" list="langs" value="${S.lang==='auto'?'':esc(S.lang)}" placeholder="как пишу" size="10"></label>${langList}</div>
   <div class="row mt voices">${voiceBox()}</div>
   <div class="row mt"><label class="row"><input type="checkbox" id="sw" class="short" ${S.swear?'checked':''}> Можно сленг и маты (18+)</label></div>
+  <h2>Значки</h2><div class="chips"><button data-ics="bmo" class="${S.icons!=='flat'?'on':''}">С BMO</button><button data-ics="flat" class="${S.icons==='flat'?'on':''}">В стиле приложения</button></div>
   <h2>Тема</h2><div class="chips">${Object.entries(THEME_LIST).map(([k,n])=>`<button data-th2="${k}" class="${k===(S.theme||'dark')?'on':''}">${n}</button>`).join('')}</div>
   <h2>Чтение</h2><div class="row"><button id="rd">[[book]] Режим чтения</button><label class="row">Размер текста <input class="short" type="range" id="fs" min="85" max="140" step="5" value="${S.fs||100}"></label></div>`+b.html.replace(/<h1>[^<]*<\/h1>/,''),
   init(r){b.init(r);voiceWire();
     $('#bmode').onchange=e=>{S.mode=e.target.value;save()};$('#bmood').onchange=e=>{S.mood=e.target.value;randomMood='';save()};
     $('#sc').onchange=e=>{scene=S.scene=e.target.value;save()};$('#lg').onchange=e=>{S.lang=e.target.value.trim()||'auto';save()};$('#sw').onchange=e=>{S.swear=e.target.checked;save()};
+    $$('[data-ics]').forEach(x=>x.onclick=()=>{S.icons=x.dataset.ics;save();render()});
     $('#ui').onchange=e=>{S.ui=e.target.value;save();location.reload()};
     $$('[data-tg]').forEach(x=>x.onclick=()=>{if((window.TARGET||'en')===x.dataset.tg)return;localStorage.setItem('bmoo_target',x.dataset.tg);location.hash='home';location.reload()});
     $$('[data-th2]').forEach(x=>x.onclick=()=>{S.theme=x.dataset.th2;save();applyLook();$$('[data-th2]').forEach(y=>y.classList.toggle('on',y===x))});

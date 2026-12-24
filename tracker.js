@@ -98,4 +98,4 @@ V.timer=()=>{const p=parts();return{html:`<h1>Таймер</h1><div class="flip"
     if($('#tx'))$('#tx').onclick=()=>{cancelBeeps();pomo=null;keepTimer();chip();render()};
     if($('#tn'))$('#tn').onclick=()=>{pomo.left=null;finish();render()};
     if($('#tp'))$('#tp').onclick=()=>{if(pomo.left==null){pomo.left=pomo.end-Date.now();cancelBeeps()}else{pomo.end=Date.now()+pomo.left;pomo.left=null;beepAt(pomo.end)}keepTimer();render()}}}};
-GROUPS[3][1].unshift(['timer','clock','Таймер'],['journal','book','Журнал']);
+GROUPS[3][1].unshift(['timer','clock','Таймер'],['journal','note','Журнал']);

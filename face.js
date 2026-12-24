@@ -1,5 +1,5 @@
 /* ---------- свои значки вместо эмодзи: в тексте пишется [[имя]] ---------- */
-const P={home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',chat:'M4 5h16v11H11l-5 4v-4H4zM9 10h.01M12 10h.01M15 10h.01',words:'M4 18L9 6l5 12M6 14h6M15 9h5M17.5 9v9',globe:'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+const P={note:'M7 3h11v18H7zM4 7h5M4 12h5M4 17h5M11 8h4M11 12h4',home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',chat:'M4 5h16v11H11l-5 4v-4H4zM9 10h.01M12 10h.01M15 10h.01',words:'M4 18L9 6l5 12M6 14h6M15 9h5M17.5 9v9',globe:'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   book:'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14',play:'M8 5l11 7-11 7z',dialog:'M3 5h12v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-5v-2',music:'M9 18V5l11-2v13M9 18a3 2 0 11-6 0 3 2 0 016 0zM20 16a3 2 0 11-6 0 3 2 0 016 0z',
   film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',case:'M3 8h18v12H3zM9 8V5h6v3M3 13h18',stack:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',repeat:'M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5',
   test:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',cap:'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6',game:'M7 8h10a5 5 0 015 6l-1 4c-2 2-4-2-6-2H9c-2 0-4 4-6 2l-1-4a5 5 0 015-6zM7 11v4M5 13h4M16 12h.01M18 14h.01',
@@ -55,5 +55,5 @@ const homeBase=V.home;
 V.home=()=>{const b=homeBase(),h=new Date().getHours(),hi=h<5?'Не спится?':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   const tiles=[['chat','chat','Поговори','живой разговор с разбором'],['lessons','book','Уроки','по порядку, с тестами'],['videos','play','Видео','уроки, шоу, сериалы'],['words','words','10 000 слов','учить и искать']];
   const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMO</button></div>${faceSvg()}</section>
-  <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}"><img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt=""><b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
+  <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}">${S.icons==='flat'?`<i class="pic-ic flatpic tone-${k}">${ic(i)}</i>`:`<img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt="">`}<b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
   return{html:hero+b.html,init(r){b.init(r);$$('[data-h]',r).forEach(x=>x.onclick=()=>location.hash=x.dataset.h)}}};
