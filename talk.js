@@ -21,9 +21,9 @@ const memoryBase=memory;
 memory=live=>memoryBase(live)+'\nSTUDENT PROGRESS inside the app (real data, use it when asked how they study or when making plans):\n'+progress();
 window.studyProgress=progress;
 
-const screen=()=>(window.askContext?askContext():$('#view').innerText.slice(0,4000))+
+const screen=()=>(window.askContext?askContext():window.bookText?.()||$('#view').innerText.slice(0,4000))+
   ($('#view form button.go:not(:disabled)')&&$('#view form .q')?'\n\nНа экране незаконченный тест: объясняй правила и подсказывай, но не называй правильный вариант.':'');
-window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word tell the meaning, other translations, level A1-C2, how to place it in a sentence, two examples, who uses it and where. Name a song or a film with that word only if you are sure it is right; never recite lyrics. Call get_progress before judging how they study. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
+window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word tell the meaning, other translations, level A1-C2, how to place it in a sentence, two examples, who uses it and where. Name a song or a film with that word only if you are sure it is right; never recite lyrics. Call get_progress before judging how they study. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they open the book, call look_at_screen before explaining a place in it, and explain it step by step, very simply.'}\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
 
 const str={type:'STRING'},fn=(name,description,props,required)=>({name,description,...(props?{parameters:{type:'OBJECT',properties:props,required}}:{})});
 window.liveTools=()=>[
@@ -81,7 +81,22 @@ V.stats=()=>{const v=statsBase();return{
 const bubbleBase=bubble;
 bubble=m=>m.me?bubbleBase(m):bubbleBase(m).replace(/<\/div>$/,`<button type="button" class="small mt" data-keep="${esc(m.text)}">В мою папку</button></div>`);
 
-/* вход в книгу-читалку из меню */
-GROUPS[1][1].splice(1,0,['book','book','Книга']);
-V.book=()=>({html:`<h1>Книга</h1><p class="mt">Грамматика с нуля до C2, тексты и задания. Внутри можно выбрать тему (тёмная, светлая, читательская) и способ листания: кнопка с тремя точками в углу.</p><div class="row mt"><a class="go big" href="book/">Открыть книгу</a></div>`});
+/* книга живёт внутри приложения: меню и голосовой BMO остаются, BMO видит открытую страницу */
+GROUPS[0][1].splice(1,0,['book','book','Книга']);
+SECTION.book='Книга';
+const frameSize=()=>{const f=$('#bookframe');if(!f)return;
+  const bar=matchMedia('(max-width:760px)').matches?$('#nav').offsetHeight:0;
+  f.style.height=(innerHeight-bar)+'px';document.body.style.setProperty('--navh',bar+'px')};
+V.book=()=>({html:'<iframe id="bookframe" src="book/" title="Книга: грамматика, тексты и задания" allow="fullscreen; screen-wake-lock"></iframe>',
+  init(){document.body.classList.add('inbook');frameSize();requestAnimationFrame(frameSize)}});
+addEventListener('resize',frameSize);
+addEventListener('hashchange',()=>{if(location.hash!=='#book')document.body.classList.remove('inbook')});
+window.BOOK_RULE='\nThe student is reading the book; the visible page is in the screen text. When they ask about this place, explain it in Russian step by step, each point on its own line starting with "- ", with very simple words as to a five-year-old, one everyday comparison, then two easy English examples with translation. If it is unclear which sentence they mean, take the selected text, otherwise ask which line.';
+/* то, что видно сейчас на странице книги */
+window.bookText=()=>{const f=$('#bookframe'),d=f?.contentDocument,m=d?.getElementById('m');if(!m)return'';
+  const box=m.getBoundingClientRect(),h=f.contentWindow.innerHeight;
+  const seen=[...m.querySelectorAll('h1,h2,h3,p,.ex,.q,.f,.pair,.gloss,.kicker')].filter(el=>[...el.getClientRects()].some(r=>r.right>box.left+5&&r.left<box.right-5&&r.bottom>0&&r.top<h));
+  const sel=String(f.contentWindow.getSelection()).trim(),title=m.querySelector('h1')?.textContent||'Содержание';
+  return`Книга, открыто: ${title}${sel?'\nВыделено: '+sel.slice(0,400):''}\n${seen.map(el=>el.innerText.trim()).join('\n').slice(0,4000)}${seen.some(el=>el.matches('.q'))?'\nНа странице задания: объясняй и подсказывай, готовый ответ не называй, пока ученик не попробует сам.':''}`};
+
 })();

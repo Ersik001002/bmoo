@@ -1,6 +1,12 @@
 /* читалка учебника: содержание, темы, тексты, задания, три темы оформления */
 'use strict';
 const $=s=>document.querySelector(s),m=$('#m');
+/* внутри приложения: прячем лишнюю ссылку и сообщаем приложению, что ученик занимается */
+const inside=window.parent!==window;
+if(inside){document.documentElement.classList.add('embedded');
+  const ask=(id,fn)=>{const b=$(id);b.hidden=false;b.onclick=()=>{$('#menu').hidden=true;$('#more').setAttribute('aria-expanded',false);parent[fn]?.()}};
+  ask('#askv','talk');ask('#askt','askOpen');
+  ['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>{try{parent.dispatchEvent(new parent.Event('pointermove'))}catch(x){}},{capture:true,passive:true}))}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};

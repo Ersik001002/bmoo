@@ -179,3 +179,9 @@ body.line .pic-ic.flatpic{background:none;box-shadow:none;color:#fff}
 #livepill[hidden]{display:none}#livepill span{flex:1;min-width:0;font-size:13px;line-height:1.35;max-height:2.7em;overflow:hidden;color:#f4f4f4}#livepill button{flex:none;font-size:13px;padding:6px 10px}
 #dock.on{border-color:var(--lime,#d1fe17)}
 @media(max-width:760px){#livepill{bottom:calc(168px + env(safe-area-inset-bottom))}}
+
+/* книга внутри приложения: на весь экран раздела; BMO не висит на странице, он в меню «⋯» книги */
+body.inbook #view{padding:0!important;margin-top:0;margin-bottom:0;max-width:none;zoom:1}
+#bookframe{display:block;width:100%;height:100dvh;border:0;background:#101e38}
+body.inbook #topbtns,body.inbook #dock{display:none}
+body.inbook #livepill,body.inbook #askbmo{bottom:calc(var(--navh,0px) + 62px)}

@@ -106,3 +106,4 @@ body.book main.leaf{background:var(--bg);touch-action:auto}
   body.paged #turn{padding-top:0;padding-bottom:2px}#turn button{min-height:30px}
   body:not(.paged) main{max-width:860px}
 }
+.embedded .hb{display:none}
