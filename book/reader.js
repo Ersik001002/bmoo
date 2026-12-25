@@ -108,18 +108,22 @@ function wire(){
 }
 
 function topic(c){
-  return`${img(c.art)}<div class="kicker">Тема ${c.n}, уровень ${c.level}</div><h1>${esc(c.title)}</h1><p class="sub">${esc(c.idea)}</p>
-  ${h3('Что это вообще такое')}<p class="what">${esc(c.what)}</p>
-  ${h3('Когда так говорят')}<p>${esc(c.how)}</p>
-  ${h3('Подробнее и тонкости')}<p>${esc(c.more)}</p>
-  ${h3('Как строить')}<div class="forms">${c.forms.map(f=>`<div class="f">${esc(f)}</div>`).join('')}</div>
-  ${h3('Коротко')}<p>${esc(c.short)}</p>${h3('Частая ошибка')}<p>${esc(c.mistake)}</p>
-  ${h3('Как пятилетнему')}<p class="story">${esc(c.child)}</p>${c.five?`<p class="soft">${esc(c.five)}</p>`:''}${arches(c.art)}
-  ${h3('Реплики')}${exBlock(c.ex)}${h3('Ещё из жизни')}${exBlock(c.life)}
+  return`${img(c.art)}<div class="kicker">Тема ${c.n}, уровень ${c.level}</div><h1>${esc(c.title)}</h1>${c.en?`<p class="sub" lang="en">${esc(c.en)}</p>`:''}<p class="sub">${esc(c.idea)}</p>
+  ${h3('Что это вообще такое · What is it?')}<p class="what">${esc(c.what)}</p>
+  ${h3('Когда так говорят · When to use it')}<p>${esc(c.how)}</p>
+  ${h3('Подробнее и тонкости · Details')}<p>${esc(c.more)}</p>
+  ${c.rules?h3('Правила по полочкам · Rules step by step')+c.rules.map(([ru,en,txt,x,tr],k)=>`<div class="forms"><div class="f">${k+1}. ${esc(ru)} · <span lang="en">${esc(en)}</span></div></div><p>${esc(txt)}</p>${exBlock([[x,tr,[]]])}`).join(''):''}
+  ${h3('Как строить · How to build it')}<div class="forms">${c.forms.map(f=>`<div class="f">${esc(f)}</div>`).join('')}</div>
+  ${h3('Коротко · In short')}<p>${esc(c.short)}</p>${h3('Частая ошибка · Common mistake')}<p>${esc(c.mistake)}</p>
+  ${h3('Как пятилетнему · Explain like I’m five')}<p class="story">${esc(c.child)}</p>${c.five?`<p class="soft">${esc(c.five)}</p>`:''}${arches(c.art)}
+  ${h3('Реплики · Phrases')}${exBlock(c.ex)}${h3('Ещё из жизни · From real life')}${exBlock(c.life)}
   ${img(c.art2)}
-  ${h3('Задание 1. Вспомни форму')}${quiz(c.id+'a',c.tasks)}
-  ${h3('Задание 2. Вставь слово')}${quiz(c.id+'b',c.gaps)}
-  ${h3('Задание 3. Переведи на английский')}<p class="soft">Пиши целое предложение. Если твой вариант не засчитан, сравни с образцом: верных переводов бывает несколько.</p>${quiz(c.id+'c',c.tr.map(([ru,a])=>[ru,a]))}
+  ${h3('Задание 1. Вспомни форму · Recall the form')}${quiz(c.id+'a',c.tasks)}
+  ${h3('Задание 2. Вставь слово · Fill in the gap')}${quiz(c.id+'b',c.gaps)}
+  ${h3('Задание 3. Переведи на английский · Translate')}<p class="soft">Пиши целое предложение. Если твой вариант не засчитан, сравни с образцом: верных переводов бывает несколько.</p>${quiz(c.id+'c',c.tr.map(([ru,a])=>[ru,a]))}
+  ${c.words?h3('Словарь темы · Topic words')+`<div class="gloss">${c.words.map(([a,b])=>`<div><b>${esc(a)}</b> ${esc(b)}</div>`).join('')}</div>`:''}
+  ${c.story?h3('Текст по теме · Read')+c.story.map(([en,ru])=>`<div class="pair"><p lang="en">${esc(en)}</p><p>${esc(ru)}</p></div>`).join(''):''}
+  ${c.extra?h3('Задание 4. Ещё практика · More practice')+quiz(c.id+'d',c.extra):''}
   <div class="tools"><button type="button" id="mark">${done[c.id]?'Тема пройдена. Снять отметку':'Отметить тему пройденной'}</button><button type="button" id="redo">Очистить всю страницу</button></div>`;
 }
 const review=c=>`<h1>${esc(c.title)}</h1><p class="sub">Вспомни без подсказок. Если ошибок много, вернись к этим темам.</p>${quiz(c.id,c.tasks)}<div class="tools"><button type="button" id="redo">Очистить всю страницу</button></div>`;
