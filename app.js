@@ -2,6 +2,8 @@ const KEY=window.TARGET==='ko'?'kor1':'eng1';
 const DEF={level:'A0',minutes:120,key:'',model:'gemini-flash-latest',swear:true,mode:'fun',lang:'auto',mood:'auto',voice:'',live:'Puck',rate:.9,pitch:1,course:null,days:{},videos:{},srs:{},my:[],own:[],chat:[],mistakes:[],scores:[],topics:[]};
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));
 if(KEY==='kor1'){try{const en=JSON.parse(localStorage.getItem('eng1')||'{}');['key','ui','theme','swear','mode','fs'].forEach(k=>{if(!localStorage.getItem(KEY)&&en[k]!==undefined)S[k]=en[k]})}catch(e){}}
+if(!S.key&&!S.keyOff)try{S.key=JSON.parse(localStorage.getItem(KEY==='kor1'?'eng1':'kor1')||'{}').key||''}catch(e){}
+navigator.storage?.persist?.().catch(()=>{}); // просим браузер не чистить сохранённое
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Память браузера заполнена: сделай копию и очисти чат')}};
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -224,8 +226,8 @@ V.settings=()=>({html:`<h1>Настройки</h1><h2>Ключ ИИ</h2>
   <p class="mute small mt">Ключ хранится только в этом браузере. Никому его не отправляй. На бесплатном тарифе Google может использовать переписку для улучшения своих моделей, поэтому не пиши личное.</p>
   <h3>Модель</h3><div class="row"><select id="md"><option>${esc(S.model)}</option></select><button id="ml">Загрузить список</button></div>
   <h2>Перенос между ноутом и телефоном</h2><div class="row"><button id="ex">Скачать копию прогресса</button><label>Загрузить копию <input type="file" id="im" accept=".json"></label></div>`,
-  init(){$('#ks').onclick=()=>{S.key=$('#k').value.trim();save();toast('Ключ сохранён')};
-    $('#kt').onclick=async e=>{S.key=$('#k').value.trim();save();await run(e.target,async()=>{toast((await ai([{text:'Say "Ready" and nothing else.'}])).slice(0,60))})};
+  init(){$('#ks').onclick=()=>{S.key=$('#k').value.trim();S.keyOff=!S.key;save();toast('Ключ сохранён')};
+    $('#kt').onclick=async e=>{S.key=$('#k').value.trim();S.keyOff=!S.key;save();await run(e.target,async()=>{toast((await ai([{text:'Say "Ready" and nothing else.'}])).slice(0,60))})};
     $('#ml').onclick=e=>run(e.target,async()=>{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{headers:{'x-goog-api-key':S.key}});const j=await r.json();if(!r.ok)throw Error(j.error?.message);
       $('#md').innerHTML=j.models.filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>{const n=m.name.replace('models/','');return`<option ${n===S.model?'selected':''}>${esc(n)}</option>`}).join('');toast('Выбери модель из списка')});
     $('#md').onchange=e=>{S.model=e.target.value;save()};

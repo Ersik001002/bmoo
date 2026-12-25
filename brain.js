@@ -121,7 +121,7 @@ const keepName=(t,said)=>{const b=String(t).match(/(?<![а-яё])бим[оуа]?
 /* в живом разговоре настроение BMO угадывается по его же словам */
 const VOICE_FACES=[['laugh',/ха-?ха|хех|лол|ахах|шучу|попал(?:ся|ась)|повёл(?:ся|ась)|подловил|haha|gotcha/i],['mischievous',/чёрн\w* юмор|черный юмор|мрачн/i],['excited',/молодец|отлично|супер|круто|красав|огонь|great|awesome|well done/i],['sad',/жаль|сочувств|грустн|обидно|sorry/i],
   ['shocked',/ого(?![а-яё])|ничего себе|офиге|вау|wow/i],['mischievous',/подмиг|секрет|хитр/i],['think',/хм+(?![а-яё])|дай подумать|let me think/i],['happy',/привет|рад[а]? |пожалуйста|hello/i]];
-const HEARD_MOODS=[['angry',/(?<![а-яё])(?:бля|сук[аи]|нахуй|пизд|хуй|хуе|ёб|еба|долбо|мудак|тупой|тупица)|fuck|shit|stupid/i],
+const HEARD_MOODS=[['angry',/(?<![а-яё])(?:бля|сук[аи]|нахуй|пизд|хуй|хуе|ёб|еба|долбо|мудак|тупой|тупица|тупая|дурак|дура(?![а-яё])|дурачок|идиот|дебил|лох|козёл|козел|чмо|урод|заткни|бесишь|отстань)|fuck|shit|stupid|idiot|dumb/i],
   ['laugh',/ха-?ха|ахах|анекдот|шутк|смешн|юмор|прикол/i],['sad',/грустн|устал|не получается|сложно|надоело/i],['excited',/получилось|ура(?![а-яё])|понял[а]?(?![а-яё])|сдал/i]];
 let cross=0;
 const heardMood=t=>{const m=HEARD_MOODS.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0]==='angry'&&cross++%2?'frowning':m[0],4000)};
@@ -193,7 +193,7 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
     $('#cl').onclick=()=>{stopLive();randomMood='';S.chat=[];save();render()};$('#call').onclick=startLive;
     
     let sending=false;
-    async function send(part,shown){if(sending)return;sending=true;busy=true;hush();window.faceMood?.('think',20000);
+    async function send(part,shown){if(sending)return;sending=true;busy=true;hush();window.faceMood?.('think',20000);setTimeout(()=>heardMood(shown),0);
       const history=S.chat.slice(-30).map(m=>({role:m.me?'user':'model',parts:[{text:m.text}]}));
       const mine=document.createElement('div');mine.className='msg me';mine.textContent=shown;const bot=document.createElement('div');bot.className='msg';bot.textContent='…';
       box.append(mine,bot);box.scrollTop=1e9;
