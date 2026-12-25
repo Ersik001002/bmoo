@@ -242,3 +242,4 @@ button.quiet[hidden]{display:none}
 #bmolive.mini .lstop{position:static;transform:none;width:38px;height:38px}
 #bmolive.mini .lstop .ic{width:18px;height:18px}
 body.talking #livepill{display:none}
+.asktitle{text-align:center;margin:12vh 0 28px}

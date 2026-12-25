@@ -28,10 +28,10 @@ requestAnimationFrame(animate);
 /* маленький BMO на всех страницах */
 const dock=document.createElement('button');dock.id='dock';dock.title='Поговорить с BMO';dock.setAttribute('aria-label','Поговорить с BMO');dock.innerHTML=faceSvg();dock.onclick=()=>location.hash='chat';document.body.append(dock);
 
-/* страница разговора: BMO в полный рост на сцене */
+/* страница разговора: только надпись, без фигурки */
 const baseChat=V.chat;
 V.chat=()=>{const b=baseChat();return{html:b.html,init(r){b.init(r);
-  const h=$('h1',r);h.insertAdjacentHTML('beforebegin',`<div class="stage">${faceSvg()}</div>`);h.textContent='BMO';
+  const h=$('h1',r);h.textContent='Спросить BMO';h.className='asktitle';
   if(window.askPersik){$('#t').value=window.askPersik;window.askPersik='';$('#send').click()}}}};
 
 /* главная: большой баннер с BMO и цветные плитки разделов */
