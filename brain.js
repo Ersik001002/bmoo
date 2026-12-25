@@ -110,6 +110,8 @@ say=function(t,rate=S.rate){hush();if(!window.speechSynthesis)return toast('Эт
 
 /* ---------- живой разговор: голос идёт к BMO непрерывно, он отвечает вслух, его можно перебить ---------- */
 let live=null;
+/* короткая просьба помолчать целиком: «тише», «биму, стоп», «всё, хватит» */
+const QUIET=/^(?:(?:эй|биму|бимо|бмо|bmo|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо))*[\s,!.?]*$/i;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSize=200',{headers:{'x-goog-api-key':S.key}})).json();
@@ -136,16 +138,16 @@ async function startLive(opts){
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
-      systemInstruction:{parts:[{text:brain(true)+HELP_RULE+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
-      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_HIGH',prefixPaddingMs:20,silenceDurationMs:150}}}}));
+      systemInstruction:{parts:[{text:(window.liveBrain?liveBrain():brain(true)+HELP_RULE)+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
+      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:200,silenceDurationMs:1100}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
       if(m.toolCall){ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f=>{let result;try{result=window.liveTool?liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}})}}));return}
       if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
-      if(c.inputTranscription?.text)L.me+=c.inputTranscription.text;
-      if(c.outputTranscription?.text){L.bot+=c.outputTranscription.text;hint(L.bot.slice(-160))}
-      for(const p of c.modelTurn?.parts||[])if(p.inlineData){
+      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
+      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;hint(L.bot.slice(-160))}
+      for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
         const s=L.outCtx.createBufferSource();s.buffer=ab;s.connect(L.outCtx.destination);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;

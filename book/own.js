@@ -1,0 +1,106 @@
+/* свои книги: Word, HTML и текст читаются так же, как учебник. Файлы лежат только на этом устройстве */
+'use strict';
+let MAIN=null;
+const shelf=mode=>new Promise((ok,no)=>{const q=indexedDB.open('mybooks',1);q.onupgradeneeded=()=>q.result.createObjectStore('b',{keyPath:'id'});
+  q.onsuccess=()=>ok(q.result.transaction('b',mode).objectStore('b'));q.onerror=()=>no(q.error)});
+const ask=async(mode,fn)=>{const s=await shelf(mode);return new Promise((ok,no)=>{const r=fn(s);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})};
+
+/* из чужого файла берём только текст и картинки внутри него: ни скриптов, ни стилей, ни ссылок наружу */
+const KEEP=new Set('H1 H2 H3 H4 P BR UL OL LI B STRONG I EM U BLOCKQUOTE TABLE TBODY THEAD TR TD TH PRE SUP SUB DIV'.split(' '));
+const DROP=new Set('SCRIPT STYLE IFRAME OBJECT EMBED NOSCRIPT TEMPLATE SVG MATH FORM INPUT BUTTON SELECT TEXTAREA LINK META HEAD TITLE'.split(' '));
+function clean(node,out){
+  for(const n of node.childNodes){
+    if(n.nodeType===3){out.append(document.createTextNode(n.textContent));continue}
+    if(n.nodeType!==1||DROP.has(n.tagName.toUpperCase()))continue;
+    if(n.tagName==='IMG'){const src=n.getAttribute('src')||'';if(/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(src)){const i=document.createElement('img');i.src=src;i.alt='';out.append(i)}continue}
+    if(KEEP.has(n.tagName)){const e=document.createElement(n.tagName);clean(n,e);out.append(e)}else clean(n,out);
+  }
+}
+const decode=buf=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1251').decode(buf)}};
+const fromText=t=>t.split(/\n\s*\n|\r\n\s*\r\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p).replace(/\r?\n/g,'<br>')}</p>`).join('');
+
+/* .docx это zip: достаём из него основной текст */
+async function unzip(buf,name){
+  const v=new DataView(buf);let end=buf.byteLength-22;while(end>=0&&v.getUint32(end,true)!==0x06054b50)end--;
+  if(end<0)throw Error('Это не похоже на файл Word');
+  let p=v.getUint32(end+16,true);
+  for(let k=v.getUint16(end+10,true);k>0;k--){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),full=v.getUint32(p+24,true),nl=v.getUint16(p+28,true),skip=v.getUint16(p+30,true)+v.getUint16(p+32,true),at0=v.getUint32(p+42,true);
+    if(new TextDecoder().decode(new Uint8Array(buf,p+46,nl))===name){
+      if(full>30e6)throw Error('Документ слишком большой');
+      const start=at0+30+v.getUint16(at0+26,true)+v.getUint16(at0+28,true),data=new Uint8Array(buf,start,size);
+      return new Response(method?new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')):data).text();
+    }
+    p+=46+nl+skip;
+  }
+  throw Error('В документе нет текста');
+}
+async function fromDocx(buf){
+  const x=new DOMParser().parseFromString(await unzip(buf,'word/document.xml'),'application/xml'),W=(e,t)=>[...e.getElementsByTagName('w:'+t)];
+  return W(x,'p').map(p=>{
+    const style=W(p,'pStyle')[0]?.getAttribute('w:val')||'',head=/^(Title|Heading ?1|1)$/i.test(style)?'h2':/^(Heading ?\d|[2-4])$/i.test(style)?'h3':'p';
+    const text=W(p,'r').map(r=>{let t=[...r.children].map(c=>c.tagName==='w:t'?esc(c.textContent):c.tagName==='w:br'?'<br>':c.tagName==='w:tab'?' ':'').join('');
+      if(!t)return'';const pr=W(r,'rPr')[0];if(pr&&W(pr,'b').length)t=`<b>${t}</b>`;if(pr&&W(pr,'i').length)t=`<i>${t}</i>`;return t}).join('');
+    return text.trim()?`<${head}>${W(p,'numPr').length?'• ':''}${text}</${head}>`:'';
+  }).join('');
+}
+
+/* режем на части: так листается легко даже большая книга */
+function chapters(html){
+  const box=document.createElement('div');clean(new DOMParser().parseFromString(html,'text/html').body,box);
+  let list=[...box.childNodes];while(list.length===1&&list[0].tagName==='DIV')list=[...list[0].childNodes];
+  const out=[];let part=document.createElement('div'),size=0;
+  const close=()=>{if(!part.textContent.trim()&&!part.querySelector('img'))return;const h=part.querySelector('h1,h2,h3');
+    out.push({type:'own',id:'o'+out.length,level:'',title:(h?.textContent||part.textContent).trim().slice(0,60)||'Часть '+(out.length+1),html:part.innerHTML});part=document.createElement('div');size=0};
+  for(const n of list){const len=n.textContent.length;if(size&&(size+len>6000||(/^H[12]$/.test(n.tagName)&&size>1200)))close();part.append(n);size+=len}
+  close();return out;
+}
+
+async function addBook(file){
+  if(file.size>40e6)return alert('Файл больше 40 МБ');
+  const name=file.name.replace(/\.[^.]+$/,''),ext=(file.name.split('.').pop()||'').toLowerCase(),id=String(Date.now());
+  try{
+    if(ext==='pdf')await ask('readwrite',s=>s.put({id,name,kind:'pdf',blob:file}));
+    else{
+      let html;const buf=await file.arrayBuffer();
+      if(ext==='docx')html=await fromDocx(buf);
+      else if(ext==='html'||ext==='htm')html=decode(buf);
+      else if(ext==='txt'||ext==='md')html=fromText(decode(buf));
+      else return alert(ext==='doc'?'Старый формат .doc не читается: сохрани файл в Word как .docx':'Можно добавить PDF, Word (.docx), HTML или текст');
+      const parts=chapters(html);if(!parts.length)return alert('В файле не нашлось текста');
+      await ask('readwrite',s=>s.put({id,name,kind:'text',parts}));
+    }
+    myBooks();
+  }catch(e){alert(e.name==='QuotaExceededError'?'На устройстве не хватает места':e.message||'Не получилось прочитать файл')}
+}
+
+function openOwn(book){
+  $('#index').hidden=true;endFlip();MAIN=MAIN||B;
+  B={own:true,title:book.name,order:book.parts};posKey='bookPos:'+book.id;store('bookOpen',book.id);
+  const pos=load(posKey,null);render(pos?pos.i:-1,pos?pos.p:0);
+}
+function openMain(){
+  $('#index').hidden=true;endFlip();store('bookOpen',null);if(!MAIN)return;
+  B=MAIN;MAIN=null;posKey='bookPos';const pos=load(posKey,null);render(pos?pos.i:-1,pos?pos.p:0);
+}
+async function myBooks(){
+  menu(false);const box=$('#index');box.hidden=false;box.scrollTop=0;
+  let list=[];try{list=await ask('readonly',s=>s.getAll())}catch(e){}
+  box.innerHTML=`<div class="inner"><div class="tools"><button type="button" id="iclose">Вернуться к книге</button></div><h2>Мои книги</h2>
+    <p class="sub">PDF, Word (.docx), HTML или текст. Файлы хранятся только на этом устройстве.</p>
+    <div class="tools"><button type="button" id="ownadd">Добавить файл</button><input type="file" id="ownfile" hidden accept=".pdf,.docx,.doc,.html,.htm,.txt,.md"></div>
+    <div class="list"><button type="button" id="ownmain"><span>Английский шаг за шагом</span><i>учебник</i></button>
+    ${list.map(x=>`<div class="ownrow"><button type="button" data-open="${x.id}"><span>${esc(x.name)}</span><i>${x.kind==='pdf'?'PDF':'книга'}</i></button><button type="button" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">Удалить</button></div>`).join('')}</div></div>`;
+  $('#iclose').onclick=()=>{box.hidden=true};$('#ownmain').onclick=openMain;
+  $('#ownadd').onclick=()=>$('#ownfile').click();$('#ownfile').onchange=e=>{if(e.target.files[0])addBook(e.target.files[0])};
+  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const book=list.find(x=>x.id===b.dataset.open);
+    if(book.kind!=='pdf')return openOwn(book);
+    /* PDF открывает сам браузер или приложение телефона */
+    const url=URL.createObjectURL(book.blob),a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)});
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Удалить эту книгу с устройства?'))return;
+    await ask('readwrite',s=>s.delete(b.dataset.del));if(load('bookOpen',null)===b.dataset.del)openMain();myBooks()});
+}
+$('#own').onclick=myBooks;
+/* открыли читалку снова: возвращаем ту книгу, которую читали */
+window.afterBook=async()=>{const id=load('bookOpen',null);if(!id)return;try{const x=await ask('readonly',s=>s.get(id));if(x?.parts)openOwn(x)}catch(e){}};
+if(B)window.afterBook();

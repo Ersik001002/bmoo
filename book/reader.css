@@ -77,16 +77,24 @@ body.paged h3{break-after:avoid}
 #turn button{flex:1;font-size:14px}#pg{color:var(--mute);font-size:13px;min-width:3.6em;text-align:center}
 body.paged.rtl #turn{flex-direction:row-reverse}
 
-/* настоящая книга: корешок слева и переворачивающийся лист */
-body.book main{overflow:hidden;touch-action:pan-y pinch-zoom;background:linear-gradient(90deg,#0004,#0000 26px)}
-.leaf{position:fixed;z-index:8;margin:0!important;pointer-events:none;background:var(--bg);transform-origin:left center;backface-visibility:hidden;box-shadow:6px 0 24px #0007;overflow:hidden!important}
-.leaf::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0005,#fff1 45%,#0003)}
+/* настоящая книга: корешок, загибающийся лист, его изнанка и тень */
+:root{--paper:#1b2f57}:root[data-t=light]{--paper:#fdfdff}:root[data-t=read]{--paper:#f8efdc}
+body.book main{overflow:hidden;touch-action:pinch-zoom;background:linear-gradient(90deg,#0004,#0000 26px)}
+.leaf{position:fixed;z-index:8;margin:0!important;pointer-events:none;overflow:hidden!important}
+body.book main.leaf{background:var(--bg)}
+.under{position:fixed;z-index:7;pointer-events:none}
+.flap{position:fixed;z-index:9;pointer-events:none;overflow:hidden;filter:drop-shadow(-7px 0 11px #0008)}.flap>div{width:100%;height:100%}
 body:not(.book) #snd{display:none}
 
-/* настройки спрятаны в углу и не отвлекают от чтения */
-#more{position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;background:var(--bg);opacity:.55;font-size:22px;line-height:1}
-#more:hover,#more:focus-visible,#more[aria-expanded=true]{opacity:1}
-#menu{position:fixed;right:10px;bottom:calc(58px + env(safe-area-inset-bottom));z-index:12;width:min(270px,calc(100vw - 20px));max-height:calc(100dvh - 80px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #0008;font-size:14px}
+/* настройки и BMO в тонкой полоске сверху: заметны, но не лежат на тексте */
+#bar{display:flex;align-items:center;gap:8px;padding:5px 10px;width:min(720px,100%);margin:0 auto;flex:none}
+#bar span{flex:1}
+#more,#bmo{min-height:36px;height:36px;border-radius:18px;padding:0 14px;background:var(--card);border:1px solid var(--line);opacity:.85}
+#more{width:44px;padding:0;font-size:24px;line-height:1}
+#bmo{font:600 13px/1 system-ui,sans-serif;letter-spacing:.04em;color:var(--gold)}#bmo[hidden]{display:none}
+#more:hover,#bmo:hover,#more[aria-expanded=true]{opacity:1}
+body:not(.paged) #bar{position:sticky;top:0;z-index:12;background:var(--bg)}
+#menu{position:fixed;right:10px;top:48px;z-index:14;width:min(270px,calc(100vw - 20px));max-height:calc(100dvh - 60px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #0008;font-size:14px}
 #menu[hidden]{display:none}#menu button,#menu select,#menu .hb{font-size:14px;width:100%;text-align:center}
 #menu label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}#menu .row{display:flex;gap:8px}
 main{padding-top:10px}
@@ -107,3 +115,21 @@ body.book main.leaf{background:var(--bg);touch-action:auto}
   body:not(.paged) main{max-width:860px}
 }
 .embedded .hb{display:none}
+
+/* обложка и содержание */
+.cover{height:100%;min-height:70vh;display:flex;flex-direction:column;gap:18px;justify-content:center;cursor:pointer}
+.cover img{width:100%;height:62%;object-fit:cover;border:1px solid var(--gold);padding:6px;border-radius:999px 999px 6px 6px;cursor:pointer}
+.cover h1{font-size:2.4rem}
+body.paged main.oncover{columns:auto 1}
+body.paged main .torn{height:42vh;max-height:none}body.paged main .torn.whole{height:54vh}
+#index{position:fixed;inset:0;z-index:16;background:var(--bg);overflow:auto;padding:12px 18px 40px}#index[hidden]{display:none}#index .inner{max-width:720px;margin:0 auto}
+@media(orientation:landscape) and (min-width:600px){body.paged main .torn{height:56vh}body.paged main .torn.whole{height:66vh}.cover img{height:56%}#bar{width:min(1240px,100%);padding-top:2px;padding-bottom:2px}}
+.ownrow{display:flex;gap:8px;align-items:center}.ownrow button[data-del]{width:auto;flex:none;font-size:.8rem}.list .ownrow button[data-open]{flex:1;min-width:0}
+main table{border-collapse:collapse;max-width:100%;margin:10px 0}main td,main th{border:1px solid var(--line);padding:4px 8px}main ul,main ol{padding-left:1.4em}main pre{white-space:pre-wrap}body.paged main img{max-width:100%;max-height:60vh}
+.levels button{min-height:34px;padding:2px 14px}.levels button.on{border-color:var(--gold);color:var(--gold)}.list button[hidden]{display:none}
+
+/* ответы пишутся тем же книжным шрифтом прямо по строке; цвет показывает, верно или нет */
+.q input{font:inherit;font-size:1.05rem;background:transparent;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:4px 2px}
+.q input::placeholder{color:var(--mute);opacity:.6;font-size:.9rem}
+.q.ok input{color:var(--ok);border-bottom-color:var(--ok);font-weight:700}.q.no input{color:var(--no);border-bottom-color:var(--no);font-weight:700}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.opts button{min-height:36px;padding:3px 14px;border-radius:18px}.opts button:disabled{opacity:.35;cursor:default}

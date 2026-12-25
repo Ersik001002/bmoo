@@ -9,11 +9,12 @@
 <link rel="stylesheet" href="reader.css">
 </head>
 <body>
-<button type="button" id="more" aria-label="Настройки книги" aria-expanded="false" aria-controls="menu">⋯</button>
+<div id="bar"><button type="button" id="bmo" hidden aria-label="Поговорить с BMO">BMO</button><span></span><button type="button" id="more" aria-label="Настройки книги" aria-expanded="false" aria-controls="menu">⋯</button></div>
 <div id="menu" hidden role="dialog" aria-label="Настройки книги">
   <button type="button" id="askv" hidden>Спросить BMO голосом</button>
   <button type="button" id="askt" hidden>Спросить BMO письменно</button>
-  <button type="button" id="toc">Содержание</button>
+  <button type="button" id="toc">Содержание и уровни</button>
+  <button type="button" id="own">Мои книги: добавить свою</button>
   <label>Как листать
   <select id="flow">
     <option value="book">Как настоящая книга</option>
@@ -29,6 +30,7 @@
   </select></label>
   <div class="row"><button type="button" id="minus" aria-label="Мельче">А−</button><button type="button" id="plus" aria-label="Крупнее">А+</button></div>
   <button type="button" id="snd" aria-pressed="true">Звук: да</button>
+  <button type="button" id="wipeall">Стереть все ответы</button>
   <button type="button" id="focus">Фокус: на весь экран</button>
   <details><summary>Как заглушить уведомления</summary>
     <p>Сайт не может выключить уведомления других приложений, это разрешено только телефону.</p>
@@ -37,9 +39,11 @@
   </details>
   <a href="../#home" class="hb">К приложению</a>
 </div>
+<div id="index" hidden></div>
 <main id="m">Открываю книгу…</main>
 <div id="turn" hidden><button type="button" id="back" aria-label="Назад по странице">‹</button><span id="pg"></span><button type="button" id="fwd" aria-label="Вперёд по странице">›</button></div>
 <div id="zoom" hidden><div class="zbar"><button type="button" id="zout">−</button><button type="button" id="zin">+</button><button type="button" id="zx">Закрыть</button></div><div class="zbox"><img id="zimg" alt=""></div></div>
 <script src="reader.js"></script>
+<script src="own.js"></script>
 </body>
 </html>

@@ -23,6 +23,15 @@ window.studyProgress=progress;
 
 const screen=()=>(window.askContext?askContext():window.bookText?.()||$('#view').innerText.slice(0,4000))+
   ($('#view form button.go:not(:disabled)')&&$('#view form .q')?'\n\nНа экране незаконченный тест: объясняй правила и подсказывай, но не называй правильный вариант.':'');
+/* как BMO говорит голосом: сначала слушает, отвечает на то, что спросили, и не болтает */
+window.liveBrain=()=>`You are BMO, a sharp, warm study buddy and ${TGT.name} teacher, talking by voice.
+LISTENING comes first. Answer exactly the question that was asked and nothing else. If you did not hear or understand it, say only «Не расслышал(а), повтори» and wait. Never guess the question, never switch to another subject. Background noise or half a sentence is not a question: stay silent.
+LENGTH: by default one or two short sentences. Give a detailed step by step explanation only when the student asks for it («объясни», «подробнее», «расскажи», «разбери»), and stop as soon as it is explained. No greetings, no introductions, no summaries, no «хочешь ещё?», no offers, no advice nobody asked for, no follow-up questions unless you are running a test they asked for.
+QUIET: if they say «тише», «стоп», «помолчи», «хватит» or the like, answer only «Окей» and say nothing more until they ask something.
+MANNER: talk like a normal person their age, natural slang, calm voice. A short joke now and then when it fits, never instead of the answer and never when they are tired or annoyed. ${S.swear?'They are an adult who asked for swearing: casual swearing is fine, never aimed at them, no slurs.':'Keep it clean.'}
+LANGUAGE: the student speaks Russian, sometimes Kazakh, with ${TGT.name} words inside. ${/^A/.test(S.level||'A0')?'Explain in '+UILANG()+', very simply; give each '+TGT.name+' example with its translation.':'Use '+TGT.name+' at level '+S.level+', Russian for hard points.'}
+Be accurate. If you are not sure of a fact, say so instead of inventing. You remember what is in your memory below, use it only when it helps the question.${memory(false)}
+Last things the student said or heard: ${S.chat.slice(-6).map(x=>(x.me?'Student: ':'You: ')+String(x.text).slice(0,200)).join(' | ')||'nothing yet'}`;
 window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word tell the meaning, other translations, level A1-C2, how to place it in a sentence, two examples, who uses it and where. Name a song or a film with that word only if you are sure it is right; never recite lyrics. Call get_progress before judging how they study. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they open the book, call look_at_screen before explaining a place in it, and explain it step by step, very simply.'}\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
 
 const str={type:'STRING'},fn=(name,description,props,required)=>({name,description,...(props?{parameters:{type:'OBJECT',properties:props,required}}:{})});
@@ -99,4 +108,22 @@ window.bookText=()=>{const f=$('#bookframe'),d=f?.contentDocument,m=d?.getElemen
   const sel=String(f.contentWindow.getSelection()).trim(),title=m.querySelector('h1')?.textContent||'Содержание';
   return`Книга, открыто: ${title}${sel?'\nВыделено: '+sel.slice(0,400):''}\n${seen.map(el=>el.innerText.trim()).join('\n').slice(0,4000)}${seen.some(el=>el.matches('.q'))?'\nНа странице задания: объясняй и подсказывай, готовый ответ не называй, пока ученик не попробует сам.':''}`};
 
+
+/* понятная инструкция, как получить свой ключ; картинки нарисованы схемой, на сайте Google всё по-английски */
+const step=(n,title,text,screen)=>`<div class="kstep"><b>${n}. ${title}</b><p>${text}</p>${screen?`<div class="kscreen" aria-hidden="true">${screen}</div>`:''}</div>`;
+const KEYGUIDE=`<div class="box mt keyguide"><h3>Как получить ключ за 2 минуты</h3>
+<p>Ключ это твой личный пропуск к искусственному интеллекту. Без него BMO не сможет думать и говорить. Банковская карта не нужна.</p>
+<p class="row mt"><a class="go big" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Открыть страницу ключа</a></p>
+${step(1,'Войди в Google','Нажми кнопку выше. Откроется сайт Google. Войди в свою обычную почту Gmail.','<span class="kline">Google</span><span class="kline">Вход: твоя почта Gmail</span>')}
+${step(2,'Согласись с условиями','Если впервые, Google покажет окно с правилами. Прочитай, поставь галочку и нажми кнопку продолжить (Continue). Сайт только для тех, кому есть 18 лет: если тебе меньше, попроси взрослого.','<span class="kline">[ v ] I consent ...</span><span class="kbtn">Continue</span>')}
+${step(3,'Создай ключ','Найди кнопку <b>Create API key</b> (обычно справа вверху) и нажми. Если спросят про проект, выбери любой из списка или создай новый и снова нажми создать.','<span class="kline">API keys</span><span class="kbtn">Create API key</span>')}
+${step(4,'Скопируй','Появится длинная строка из букв и цифр. Это и есть ключ. Нажми значок копирования рядом с ним.','<span class="kline">•••••••••••••••••••• </span><span class="kbtn">Copy</span>')}
+${step(5,'Вставь в BMO','Вернись сюда. Нажми на поле «Вставь ключ», подержи палец и выбери «Вставить» (на ноутбуке Ctrl+V). Потом «Сохранить» и «Проверить».','<span class="kline">Вставь ключ: ••••••••</span><span class="kbtn">Сохранить</span>')}
+<h3>Если не получилось</h3>
+<p><b>Пишет, что ключ неверный.</b> Скопируй ещё раз целиком, без пробелов в начале и в конце.</p>
+<p><b>Пишет про лимит (429).</b> Бесплатные запросы на сегодня или на эту минуту кончились. Подожди и попробуй позже.</p>
+<p><b>Сайт Google не пускает.</b> Проверь возраст аккаунта (18+) и интернет. Школьные и рабочие почты часто запрещены: возьми личную.</p>
+<p class="mute small">Ключ как пароль: никому не отправляй, не выкладывай в чаты и не показывай на скриншотах. Каждый человек делает свой.</p></div>`;
+const settingsKey=V.settings;
+V.settings=()=>{const v=settingsKey();return{html:v.html.replace(/<p class="mt">1\. Открой[\s\S]*?<\/p>/,KEYGUIDE),init:v.init}};
 })();
