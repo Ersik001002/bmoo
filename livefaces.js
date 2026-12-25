@@ -135,7 +135,7 @@ function drag(){
 }
 addEventListener('resize',()=>{if(!box)return;if(box.classList.contains('side'))box.style.left=box.classList.contains('sl')?'0px':(innerWidth-box.offsetWidth)+'px';else place(pos.x,pos.y)});
 function close(){if(!box)return;cancelAnimationFrame(raf);box.remove();box=null;document.body.classList.remove('talking')}
-window.bmoLive={open,close,reading:on=>{const b=box?.querySelector('.lread');if(b){box.classList.toggle('reading',on);b.innerHTML=on?'Готово':ic('book')}},muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
+window.bmoLive={open,close,show:()=>{if(box?.classList.contains('side'))box.querySelector('.ltab').click()},reading:on=>{const b=box?.querySelector('.lread');if(b){box.classList.toggle('reading',on);b.innerHTML=on?'Готово':ic('book')}},muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
 const baseHint=window.liveHint;
 window.liveHint=(text,ended)=>{baseHint?.(text,ended);
   if(ended)return close();

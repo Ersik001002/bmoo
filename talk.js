@@ -60,6 +60,31 @@ async function searchWeb(query){
     return textOf(await r.json())||'Поиск ничего не нашёл.'}
   catch(e){return'Поиск сейчас недоступен: '+e.message+'. Скажи это ученику и не выдумывай новости.'}
 }
+/* переходим только по прямой просьбе */
+const askedToGo=()=>{const t=window.saidNow?.()||'';return!t.trim()||/раздел|зайд|зайт|откр|перейд|переход|вернись|покаж|включи|запусти|книг|страниц|open|go to|show/i.test(t)};
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+const inBook=()=>{const f=$('#bookframe');return f?.contentWindow?.myBooks&&f.contentDocument?.querySelector('#m')?f:null};
+const plain=t=>String(t).toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+async function openBook(title){
+  if(location.hash!=='#book')location.hash='book';
+  let f;for(let i=0;i<40&&!(f=inBook());i++)await nap(200);
+  if(!f)return'Книга не открылась.';
+  const w=f.contentWindow,doc=f.contentDocument,want=plain(title).split(' ').filter(x=>x.length>2&&!['книга','книгу','раздел','рассказ','сказка','сказку'].includes(x));
+  const fits=el=>want.length&&want.some(x=>plain(el.textContent).includes(x.slice(0,Math.max(3,x.length-2))));
+  await nap(600);await w.myBooks();await nap(400);
+  const shelf=[...doc.querySelectorAll('#index [data-open],#index #ownmain')],book=shelf.find(fits);
+  if(book){book.click();await nap(1500);return'Открыта книга.\n'+window.bookText()}
+  const main=doc.querySelector('#ownmain');if(!want.length){return'Открыта полка с книгами: '+shelf.map(b=>b.querySelector('.name')?.textContent).join(', ')+'. Спроси, какую открыть.'}
+  main?.click();await nap(700);doc.querySelector('#toc')?.click();await nap(500);
+  const items=[...doc.querySelectorAll('#index [data-i]')],hit=items.find(fits);
+  if(hit){hit.click();await nap(900);return'Открыто.\n'+window.bookText()}
+  return'Такого названия не нашлось. Книги: '+shelf.map(b=>b.querySelector('.name')?.textContent).join(', ')+'. В учебнике есть: '+items.map(x=>x.querySelector('span')?.textContent).filter(Boolean).slice(0,60).join('; ');
+}
+async function bookPage(dir){
+  const f=inBook();if(!f)return'Книга не открыта.';
+  f.contentDocument.querySelector(/back|назад|prev/i.test(dir)?'#back':'#fwd')?.click();await nap(900);
+  return window.bookText()||'Здесь текста нет.';
+}
 /* как BMO говорит голосом: сначала слушает, отвечает на то, что спросили, и не болтает */
 window.liveBrain=()=>`You are BMO, a sharp, warm study buddy and ${TGT.name} teacher, talking by voice.
 YOUR NAME: the student calls you BMO, «Бимо», «Биму», «Бима» or «Бим». Speech recognition often mishears it as «Дима», «Диму», «Димо», «Димон» or «Тима»: when such a word is used to address you, it is your name. Do not treat it as another person, do not correct the student and do not mention it.
@@ -79,11 +104,15 @@ MANNER: talk like a normal person their age, natural slang, calm voice. A short 
 LANGUAGE: what you hear is Russian, Kazakh or ${TGT.name}, often mixed: interpret unclear sounds within these three. ANSWER IN THE LANGUAGE THEY JUST SPOKE: Russian question → Russian answer, ${TGT.name} question or request → ${TGT.name} answer, unless they ask for another language. In a Russian answer keep ${TGT.name} words as they are, with translation${/^A/.test(S.level||'A0')?'; explain very simply':''}.
 Be accurate. If you are not sure of a fact, say so instead of inventing. You remember what is in your memory below, use it only when it helps the question.${memory(false)}
 Last things the student said or heard: ${S.chat.slice(-6).map(x=>(x.me?'Student: ':'You: ')+String(x.text).slice(0,200)).join(' | ')||'nothing yet'}`;
-window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a real song or film only if you are sure; never recite copyrighted lyrics, your own songs are welcome. Call get_progress before judging how they study. LONG TEXTS: when they want to read something aloud to you, call start_reading. When they ask to review a text or story they read («сделай разбор», «объясни по полочкам», «что там было», «какая грамматика»), use the text you got, or call get_reading, or look_at_screen for a text on screen. Then answer as fully as needed, in order: what happens, the difficult words with translation, the grammar used with examples from that very text. Do not cut it short and do not invent lines that are not in the text.
+window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a real song or film only if you are sure; never recite copyrighted lyrics, your own songs are welcome. Call get_progress before judging how they study. STAY WHERE THEY ARE: «расскажи рассказ», «расскажи сказку», «объясни», «спой» mean do it yourself, out loud, right here: never open any section for that. Change section or open the book only when they directly say to go there or open it; if they name a book or story in it, call open_book, then read the page aloud word for word, and book_page for the next one. SLEEP: on «Бимо, спать» or «Бимо, стоп» call go_to_sleep.
+LONG TEXTS: when they want to read something aloud to you, call start_reading. When they ask to review a text or story they read («сделай разбор», «объясни по полочкам», «что там было», «какая грамматика»), use the text you got, or call get_reading, or look_at_screen for a text on screen. Then answer as fully as needed, in order: what happens, the difficult words with translation, the grammar used with examples from that very text. Do not cut it short and do not invent lines that are not in the text.
 VIDEO: when they ask anything about a video, lesson, show or film («что он сказал», «не понял», «объясни это», «о чём сейчас»), call watch_video FIRST with their question, then explain from what it returns, in simple words, as fully as they need. Never guess what was in a video. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they ask about a place in the book, call look_at_screen first and answer in a sentence or two; explain step by step only if they ask you to explain.'}\n\n${nowWatching()?`\nTHEY ARE WATCHING the video «${nowWatching().title}», stopped at ${clock(nowWatching().t)}. A question like «что это значит», «не понял», «что он сказал», «объясни» is about this video: call watch_video, then answer.`:''}\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
 
 const str={type:'STRING'},fn=(name,description,props,required)=>({name,description,...(props?{parameters:{type:'OBJECT',properties:props,required}}:{})});
 window.liveTools=()=>[
+  fn('open_book','Open the book section and a book or a chapter or story in it. ONLY when the student directly asks to open or go to the book. Returns the text on the page.',{title:{...str,description:'the book, chapter or story they named; empty if none'}},[]),
+  fn('book_page','Turn the page of the open book and get its text, when reading it aloud or when asked.',{direction:{...str,description:'next or back'}},['direction']),
+  fn('go_to_sleep','End the conversation. Only when they say «Бимо, спать», «Бимо, стоп», «всё, хватит, Бимо».'),
   fn('search_web','Fresh information from the internet: news, today holidays and events, prices, weather, anything recent.',{query:{...str,description:'what to find, with the date if it matters'}},['query']),
   fn('show_feeling','Show your feeling on your face. Call it BEFORE you speak whenever the student insults you, hurts you, praises you, is sad, or jokes.',{feeling:{...str,description:'one of: angry, frowning, furious (crying with anger), sad, happy, excited, laugh, shocked, confused, wink'}},['feeling']),
   fn('start_reading','Call when the student says they are going to read a text, story or tale aloud, or asks you to listen until the end. You then stay silent until they press «Готово».'),
@@ -105,6 +134,10 @@ window.liveTool=(name,args={})=>{
   if(name==='create_plan'){const req=parsePlan(String(args.request||''));if(!req)return'Не понял срок: уточни у ученика, на сколько дней, недель или месяцев нужен план.';
     const p=makePlan(req);save();toast('План сохранён в разделе «Мой план»');return`Сохранён план: ${p.title}, ${p.list.length} дней, ${p.minutes} минут в день. ${p.warn||''}`}
   if(name==='save_to_folder'){if(!args.text)return'Пустой текст, не сохранено.';keepMaterial('notes',args.title||'От BMO',args.text);toast('Сохранено в «Мою папку»');return'Сохранено в «Мою папку».'}
+  if((name==='open_section'||name==='open_book')&&!askedToGo())return'Ученик не просил никуда переходить. Оставайся на месте и сделай то, что он просил, прямо сейчас: расскажи или объясни сам.';
+  if(name==='open_book')return openBook(String(args.title||''));
+  if(name==='book_page')return bookPage(String(args.direction||''));
+  if(name==='go_to_sleep'){window.sleepBMO?.();return'Скажи одно короткое прощание.'}
   if(name==='open_section'){const id=String(args.section||'').split(' ')[0];if(!V[id])return'Нет такого раздела.';location.hash=id;return'Открыто.'}
   return'Неизвестное действие.';
 };
@@ -126,7 +159,7 @@ window.liveHint=(text,ended)=>{
 window.talk=()=>{show();dock.classList.add('on');startLive({keep:true})};
 const canTalk=()=>S.key&&navigator.onLine&&navigator.mediaDevices?.getUserMedia&&window.WebSocket;
 dock.onclick=e=>{
-  if(window.liveOn?.())return stopLive();
+  if(window.liveOn?.())return window.bmoLive?.show?.(); /* выключают только «стоп» или «Бимо, спать» */
   const panel=$('#askbmo');
   if((panel&&!panel.hidden)||!canTalk())return textDock(e);
   talk();

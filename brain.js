@@ -140,6 +140,9 @@ const heardMood=t=>{const hurt=HURT.exec(t),m=hurt?['sad']:HEARD_MOODS.find(([,r
 /* пока BMO обижен или грустит, весёлые слова в его же ответе не стирают это выражение */
 const voiceMood=t=>{const m=VOICE_FACES.find(([,re])=>re.test(t));if(m&&!(Date.now()<upsetUntil&&!/angry|frowning|furious|sad/.test(m[0])))window.faceMood?.(m[0],3500)};
 const QUIET=/^(?:(?:эй|биму|бимо|бим|бмо|bmo|дима|диму|димо|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо|дима|диму|димо))*[\s,!.?]*$/i;
+/* «Бимо, спать», «Бимо, стоп», «всё, хватит, Бимо»: разговор заканчивается; без имени «стоп» значит просто помолчи */
+const NAME='(?:биму|бимо|бима|бим|бмо|bmo|дима|диму|димо|тима)',END='(?:хватит|стоп|спать|спи|отбой|выключайся|выключись|отключись)',FILL='(?:(?:эй|ну|всё|все|так|иди|ложись|давай|пора)[\\s,!.]+)*';
+const SLEEP=new RegExp('(?:^|[.!?]\\s*)'+FILL+'(?:'+NAME+'[\\s,!.]+'+FILL+END+'|'+END+'[\\s,!.]+'+NAME+'|(?:иди|ложись) спать)[\\s,!.?]*$','i');
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSize=200',{headers:{'x-goog-api-key':S.key}})).json();
@@ -180,6 +183,8 @@ function stopLive(msg){const L=live;if(!L)return;if(L.reading)finishReading(L);l
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
   const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]]';b.setAttribute('aria-label','Живой разговор')}const h=$('#livehint');if(h)h.textContent=msg||'Нажми и говори'}
 window.liveOn=()=>!!live;
+window.saidNow=()=>live?.me||'';
+window.sleepBMO=()=>setTimeout(()=>stopLive('BMO уснул. Нажми, чтобы разбудить'),600);
 addEventListener('hashchange',()=>{if(!live?.keep)stopLive()});
 async function startLive(opts){
   if(live)return stopLive();
@@ -207,7 +212,8 @@ async function startLive(opts){
       if(m.goAway){ws.close(1000);return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
-      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(L.me);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
+      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(L.me);
+        clearTimeout(L.nap);if(!L.reading&&SLEEP.test(L.me.trim()))L.nap=setTimeout(()=>{if(live===L&&SLEEP.test(L.me.trim()))stopLive('BMO уснул. Нажми, чтобы разбудить')},700);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
       if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(L.bot.slice(-60));hint('Отвечаю')}
       for(const p of (L.hush||L.reading&&L.reading.sec>5?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
@@ -251,7 +257,7 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
   <button id="cl" type="button" class="quiet"${S.chat.some(m=>!m.v)?'':' hidden'}>Очистить переписку</button>`,
   init(){const box=$('#ch');box.scrollTop=1e9;
     box.onclick=e=>{const b=e.target.closest('[data-say]');if(b&&!String(getSelection()))say(b.dataset.say)};
-    $('#cl').onclick=()=>{stopLive();randomMood='';S.chat=[];save();render()};$('#call').onclick=startLive;
+    $('#cl').onclick=()=>{stopLive();randomMood='';S.chat=[];save();render()};$('#call').onclick=startLive;if(live){const b=$('#call');b.classList.add('on');b.innerHTML='[[stop]]';b.setAttribute('aria-label','Закончить разговор')}
     
     let sending=false;
     async function send(part,shown){if(sending)return;sending=true;busy=true;hush();window.faceMood?.('think',20000);setTimeout(()=>heardMood(shown),0);
