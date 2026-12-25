@@ -74,9 +74,34 @@ async function addBook(file){
   }catch(e){alert(e.name==='QuotaExceededError'?'На устройстве не хватает места':e.message||'Не получилось прочитать файл')}
 }
 
-function openOwn(book){
-  $('#index').hidden=true;endFlip();MAIN=MAIN||B;
-  B={own:true,title:book.name,order:book.parts};posKey='bookPos:'+book.id;store('bookOpen',book.id);
+/* PDF: каждая страница рисуется картинкой, чтобы листаться как лист книги; текст кладём рядом для BMO */
+let pdfLib=null;
+async function pdfParts(book){
+  if(!pdfLib){pdfLib=await import('./pdf/pdf.min.js');pdfLib.GlobalWorkerOptions.workerSrc='pdf/pdf.worker.min.js'}
+  const doc=await pdfLib.getDocument({data:await book.blob.arrayBuffer()}).promise,ready=new Map(),busy=new Set();
+  const draw=async i=>{
+    if(i<0||i>=doc.numPages||ready.has(i)||busy.has(i))return;busy.add(i);
+    try{const page=await doc.getPage(i+1),one=page.getViewport({scale:1}),wide=Math.min(1600,Math.max(900,innerWidth*(devicePixelRatio||1))),view=page.getViewport({scale:Math.min(wide/one.width,2400/one.height)});
+      const canvas=document.createElement('canvas');canvas.width=view.width;canvas.height=view.height;
+      await page.render({canvas,viewport:view,background:'#fff'}).promise;
+      const text=(await page.getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();
+      ready.set(i,`<div class="pdfpage"><img src="${canvas.toDataURL('image/jpeg',.86)}" alt="Страница ${i+1}"><p class="pdftext">${esc(text)}</p></div>`);
+      for(const k of ready.keys())if(Math.abs(k-i)>6)ready.delete(k);
+    }catch(e){ready.set(i,`<p class="sub">Страницу ${i+1} не получилось нарисовать.</p>`)}
+    busy.delete(i);
+    if(B.order===order&&at===i&&!flip&&m.querySelector('.pdfwait'))render(i);
+  };
+  const order=Array.from({length:doc.numPages},(_,i)=>({type:'own',pdf:true,id:'p'+i,level:'',title:'Страница '+(i+1),
+    get html(){setTimeout(()=>[i,i+1,i-1,i+2].forEach(draw));return ready.get(i)||'<p class="sub pdfwait">Открываю страницу…</p>'}}));
+  await draw(0);
+  return order;
+}
+async function openOwn(book){
+  $('#index').hidden=true;endFlip();
+  let parts=book.parts;
+  if(book.kind==='pdf'){try{parts=await pdfParts(book)}catch(e){store('bookOpen',null);return alert(e.name==='PasswordException'?'Этот PDF закрыт паролем':'Не получилось открыть этот PDF')}}
+  MAIN=MAIN||B;
+  B={own:true,title:book.name,order:parts};posKey='bookPos:'+book.id;store('bookOpen',book.id);
   const pos=load(posKey,null);render(pos?pos.i:-1,pos?pos.p:0);
 }
 function openMain(){
@@ -93,14 +118,11 @@ async function myBooks(){
     ${list.map(x=>`<div class="ownrow"><button type="button" data-open="${x.id}"><span>${esc(x.name)}</span><i>${x.kind==='pdf'?'PDF':'книга'}</i></button><button type="button" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">Удалить</button></div>`).join('')}</div></div>`;
   $('#iclose').onclick=()=>{box.hidden=true};$('#ownmain').onclick=openMain;
   $('#ownadd').onclick=()=>$('#ownfile').click();$('#ownfile').onchange=e=>{if(e.target.files[0])addBook(e.target.files[0])};
-  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const book=list.find(x=>x.id===b.dataset.open);
-    if(book.kind!=='pdf')return openOwn(book);
-    /* PDF открывает сам браузер или приложение телефона */
-    const url=URL.createObjectURL(book.blob),a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)});
+  box.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openOwn(list.find(k=>k.id===x.dataset.open)));
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Удалить эту книгу с устройства?'))return;
     await ask('readwrite',s=>s.delete(b.dataset.del));if(load('bookOpen',null)===b.dataset.del)openMain();myBooks()});
 }
 $('#own').onclick=myBooks;
 /* открыли читалку снова: возвращаем ту книгу, которую читали */
-window.afterBook=async()=>{const id=load('bookOpen',null);if(!id)return;try{const x=await ask('readonly',s=>s.get(id));if(x?.parts)openOwn(x)}catch(e){}};
+window.afterBook=async()=>{const id=load('bookOpen',null);if(!id)return;try{const x=await ask('readonly',s=>s.get(id));if(x)await openOwn(x)}catch(e){}};
 if(B)window.afterBook();

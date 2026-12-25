@@ -155,7 +155,7 @@ function render(i,page=0){
   window.speechSynthesis?.cancel();
   at=i=Math.max(-1,Math.min(B.order.length-1,i));
   const c=B.order[i];
-  m.classList.toggle('oncover',!c);m.classList.remove('hide-ru');
+  m.classList.toggle('oncover',!c||!!c.pdf);m.classList.remove('hide-ru');
   m.innerHTML=!c&&B.own?`<div class="cover"><h1>${esc(B.title)}</h1></div>`
     :!c?`<div class="cover"><img src="img/${B.order[0].art.f}" alt=""><h1>Английский<br>шаг за шагом</h1></div>`
     :(c.type==='own'?c.html:c.type==='topic'?topic(c):c.type==='review'?review(c):reading(c));
@@ -278,7 +278,7 @@ addEventListener('pointerup',e=>release(e,false));addEventListener('pointercance
 /* касание по краю листает */
 m.addEventListener('click',e=>{if(!bookMode()||Date.now()-dragged<400||String(getSelection())||e.target.closest('button,input,select,a,.q'))return;
   const r=m.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
-  if(at===-1)turn(1);else if(!e.target.closest('img')){if(x<.14)turn(-1);else if(x>.86)turn(1)}});
+  if(at===-1)turn(1);else if(!e.target.closest('img')||e.target.closest('.pdfpage')){if(x<.14)turn(-1);else if(x>.86)turn(1)}});
 addEventListener('keydown',e=>{if(e.target.matches('input,select')||!paged())return;
   if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();turn(e.key===' '||e.key==='PageDown'?1:sign())}
   if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();turn(e.key==='PageUp'?-1:-sign())}});
@@ -299,7 +299,8 @@ applyFlow(load('bookFlow','book'));
 
 /* картинку можно открыть и приблизить */
 let scale=1;const zoomTo=v=>{scale=Math.min(5,Math.max(1,v));$('#zimg').style.width=scale*100+'%'};
-m.addEventListener('click',e=>{const i=e.target.closest('img');if(!i||at===-1||Date.now()-dragged<400)return;$('#zimg').src=i.getAttribute('src');zoomTo(1);$('#zoom').hidden=false});
+m.addEventListener('click',e=>{const i=e.target.closest('img');if(!i||at===-1||Date.now()-dragged<400)return;
+  if(document.body.classList.contains('book')&&i.closest('.pdfpage')){const r=m.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(x<.14||x>.86)return}$('#zimg').src=i.getAttribute('src');zoomTo(1);$('#zoom').hidden=false});
 $('#zin').onclick=()=>zoomTo(scale+.5);$('#zout').onclick=()=>zoomTo(scale-.5);$('#zx').onclick=()=>{$('#zoom').hidden=true};
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#zoom').hidden=true});
 
