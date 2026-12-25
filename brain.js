@@ -167,7 +167,9 @@ async function startLive(opts){
       for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
-        const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;an.connect(L.outCtx.destination);const d=new Float32Array(an.fftSize);
+        const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;const g=L.outCtx.createGain();an.connect(g);g.connect(L.outCtx.destination);
+          /* в приложении: громкость разговора следует за громкостью медиа телефона, на нуле тишина */
+          const vol=()=>{if(live!==L)return;const v=window.BMOHost?.volume?.();if(v!=null)g.gain.value=v*v;setTimeout(vol,200)};vol();const d=new Float32Array(an.fftSize);
           window.voiceLevel=()=>{an.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return Math.sqrt(q/d.length)}}
         s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
