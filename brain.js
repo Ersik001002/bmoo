@@ -135,7 +135,7 @@ async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSiz
   const rank=n=>/flash.*live|native-audio/.test(n)?3:/live/.test(n)?2:1;return l.sort((a,b)=>rank(b)-rank(a)||b.localeCompare(a))}
 /* то, что сказано голосом, остаётся только в памяти BMO и не показывается в переписке */
 function keepVoice(L){for(const [t,me] of [[L.me,1],[L.bot,0]])if(t?.trim()){keep(t.trim(),me);S.chat[S.chat.length-1].v=1}}
-function stopLive(msg){const L=live;if(!L)return;live=null;keepVoice(L);save();window.liveTalking=window.liveListening=false;window.liveHint?.(msg||'',true);
+function stopLive(msg){const L=live;if(!L)return;live=null;keepVoice(L);save();window.liveTalking=window.liveListening=false;window.BMOHost?.talking?.(false);window.liveHint?.(msg||'',true);
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
   const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]]';b.setAttribute('aria-label','Живой разговор')}const h=$('#livehint');if(h)h.textContent=msg||'Нажми и говори'}
 window.liveOn=()=>!!live;
@@ -143,7 +143,7 @@ addEventListener('hashchange',()=>{if(!live?.keep)stopLive()});
 async function startLive(opts){
   if(live)return stopLive();
   if(!S.key){location.hash='settings';return toast('Сначала вставь ключ ИИ в настройках')}
-  hush();const L=live={out:[],t:0,me:'',bot:'',keep:!!opts?.keep,stage:0};busy=true;
+  hush();const L=live={out:[],t:0,me:'',bot:'',keep:true,stage:0};busy=true;
   const b=$('#call'),hint=t=>{const h=$('#livehint');if(h)h.textContent=t;window.liveHint?.(t)};if(b){b.classList.add('on');b.innerHTML='[[stop]]';b.setAttribute('aria-label','Закончить разговор')}hint('Соединяюсь…');
   try{L.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return stopLive('Нет доступа к микрофону')}
   let models;try{models=await liveModels()}catch(e){return stopLive(e.message)}
@@ -156,10 +156,11 @@ async function startLive(opts){
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
       systemInstruction:{parts:[{text:(window.liveBrain?liveBrain():brain(true)+HELP_RULE)+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
-      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:500,silenceDurationMs:1100}}}}));
+      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300,silenceDurationMs:900}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
-      if(m.toolCall){ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f=>{let result;try{result=window.liveTool?liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}})}}));return}
-      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;mic();return}
+      if(m.toolCall){hint('Смотрю…');const out=await Promise.all((m.toolCall.functionCalls||[]).map(async f=>{let result;try{result=window.liveTool?await liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}}));
+        if(live===L&&ws.readyState===1)ws.send(JSON.stringify({toolResponse:{functionResponses:out}}));return}
+      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;window.pauseVideo?.();window.BMOHost?.talking?.(true);mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
       if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(c.inputTranscription.text);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
@@ -167,9 +168,11 @@ async function startLive(opts){
       for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
-        const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;const g=L.outCtx.createGain();an.connect(g);g.connect(L.outCtx.destination);
-          /* в приложении: громкость разговора следует за громкостью медиа телефона, на нуле тишина */
-          const vol=()=>{if(live!==L)return;const v=window.BMOHost?.volume?.();if(v!=null)g.gain.value=v*v;setTimeout(vol,200)};vol();const d=new Float32Array(an.fftSize);
+        const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;const g=L.outCtx.createGain(),comp=L.outCtx.createDynamicsCompressor();
+          comp.threshold.value=-10;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.2;
+          an.connect(g);g.connect(comp);comp.connect(L.outCtx.destination);
+          /* голос усилен, ограничитель не даёт ему хрипеть; в приложении громкость идёт за кнопками телефона, на нуле тишина */
+          const vol=()=>{if(live!==L)return;const v=window.BMOHost?.volume?.();g.gain.value=2.4*(v==null?1:v);setTimeout(vol,200)};vol();
           window.voiceLevel=()=>{an.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return Math.sqrt(q/d.length)}}
         s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
@@ -177,7 +180,12 @@ async function startLive(opts){
     ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&L.stage<2){L.stage++;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.stage=0;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
-    proc.onaudioprocess=e=>{if(live===L&&L.ws.readyState===1)L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(e.inputBuffer.getChannelData(0))),mimeType:'audio/pcm;rate=16000'}}}))};
+    let video=false;
+    proc.onaudioprocess=e=>{if(live!==L||L.ws.readyState!==1)return;let data=e.inputBuffer.getChannelData(0);
+      const playing=!!window.videoPlaying?.();if(playing!==video){video=playing;hint(playing?'Видео идёт: нажми на лицо и спрашивай':'Слушаю')}
+      if(playing)data=new Float32Array(data.length);
+      else if(window.liveTalking){let q=0;for(const v of data)q+=v*v;if(Math.sqrt(q/data.length)<.02)data=new Float32Array(data.length)}
+      L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(data)),mimeType:'audio/pcm;rate=16000'}}}))};
     src.connect(proc);proc.connect(L.inCtx.destination)};
   connect(0);
 }

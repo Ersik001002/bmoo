@@ -100,23 +100,42 @@ function tick(now){
 function open(){
   if(box)return;
   box=document.createElement('div');box.id='bmolive';box.setAttribute('role','dialog');box.setAttribute('aria-label','Разговор с BMO');
-  box.innerHTML=`<div class="lscreen"><canvas></canvas></div><p class="lhint" role="status"></p>
-<div class="lbar"><button type="button" class="lmin" aria-label="Свернуть" title="Свернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>`;
+  box.innerHTML=`<div class="lscreen" title="Тяни, чтобы передвинуть"><canvas></canvas></div><p class="lhint" role="status"></p>
+<div class="lbar"><button type="button" class="lhide" aria-label="Убрать в сторону" title="Убрать в сторону"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>
+<button type="button" class="ltab" aria-label="Показать BMO">BMO</button>`;
   document.body.append(box);document.body.classList.add('talking');
   cv=box.querySelector('canvas');cx=cv.getContext('2d');
   box.querySelector('.lstop').onclick=()=>window.stopLive?.();
-  box.querySelector('.lmin').onclick=e=>{e.stopPropagation();box.classList.add('mini')};
-  box.querySelector('.lscreen').onclick=()=>box.classList.remove('mini');
+  box.querySelector('.lhide').onclick=()=>{const r=box.getBoundingClientRect();tuck(r.left+r.width/2<innerWidth/2?'l':'r')};
+  box.querySelector('.ltab').onclick=()=>{box.classList.remove('side','sl','sr');place(pos.x<innerWidth/2?8:innerWidth,pos.y)};
+  drag();place(pos.x,pos.y);
   mood='idle';at={name:'idle',i:0,t:0,list:SCRIPTS.idle.steps,ending:false};
   raf=requestAnimationFrame(tick);
 }
+/* окошко маленькое: его двигают пальцем или мышью и убирают к краю, разговор при этом идёт */
+let pos={x:1e5,y:1e5};
+try{pos=JSON.parse(localStorage.getItem('bmoo_win'))||pos}catch(e){}
+function place(x,y){
+  if(!box||box.classList.contains('side'))return;
+  const low=matchMedia('(max-width:760px)').matches?78:12;
+  pos={x:Math.max(8,Math.min(x,innerWidth-box.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-box.offsetHeight-low))};
+  box.style.left=pos.x+'px';box.style.top=pos.y+'px';
+}
+const keepPos=()=>localStorage.setItem('bmoo_win',JSON.stringify(pos));
+function tuck(side){box.classList.add('side','s'+side);box.style.left=side==='l'?'0px':(innerWidth-box.offsetWidth)+'px';keepPos()}
+function drag(){
+  let d=null;
+  box.onpointerdown=e=>{if(e.target.closest('button'))return;const r=box.getBoundingClientRect();d={dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};box.setPointerCapture(e.pointerId)};
+  box.onpointermove=e=>{if(!d)return;if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<7)return;d.moved=true;d.raw=e.clientX-d.dx;place(d.raw,e.clientY-d.dy)};
+  box.onpointerup=box.onpointercancel=()=>{if(!d)return;const{moved,raw}=d;d=null;
+    if(!moved)return void window.pauseVideo?.(); /* тап по лицу: видео на паузу, BMO слушает */
+    if(raw<-36)tuck('l');else if(raw>innerWidth-box.offsetWidth+36)tuck('r');else keepPos()};
+}
+addEventListener('resize',()=>{if(!box)return;if(box.classList.contains('side'))box.style.left=box.classList.contains('sl')?'0px':(innerWidth-box.offsetWidth)+'px';else place(pos.x,pos.y)});
 function close(){if(!box)return;cancelAnimationFrame(raf);box.remove();box=null;document.body.classList.remove('talking')}
 window.bmoLive={open,close,hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
 const baseHint=window.liveHint;
 window.liveHint=(text,ended)=>{baseHint?.(text,ended);
   if(ended)return close();
   if(window.liveOn?.()){open();window.bmoLive.hint(text)}};
-const baseTool=window.liveTool;
-/* открыл раздел по просьбе: лицо уходит в угол, чтобы было видно страницу */
-if(baseTool)window.liveTool=(name,args)=>{if(name==='open_section')box?.classList.add('mini');return baseTool(name,args)};
 })();

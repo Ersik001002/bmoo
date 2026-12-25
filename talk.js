@@ -23,22 +23,48 @@ window.studyProgress=progress;
 
 const screen=()=>(window.askContext?askContext():window.bookText?.()||$('#view').innerText.slice(0,4000))+
   ($('#view form button.go:not(:disabled)')&&$('#view form .q')?'\n\nНа экране незаконченный тест: объясняй правила и подсказывай, но не называй правильный вариант.':'');
+/* ---------- что смотрит ученик: ролик YouTube или свой фильм, и на какой минуте ---------- */
+const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+let seen=null;const notes={};
+function nowWatching(){
+  try{if(player?.getCurrentTime&&cur){seen={id:cur,title:player.getVideoData?.().title||'',t:player.getCurrentTime()}}}catch(e){}
+  return seen;
+}
+setInterval(nowWatching,2000);
+window.videoPlaying=()=>{const v=$('#vid');let yt=false;try{yt=player?.getPlayerState?.()===1}catch(e){}return yt||!!(v&&!v.paused&&!v.ended&&!v.muted)};
+window.pauseVideo=()=>{try{player?.pauseVideo?.()}catch(e){}$('#vid')?.pause()};
+async function watchVideo(question){
+  const v=$('#vid');
+  if(v&&v.currentSrc){const list=window.film?.subs?.length?film.subs:[],t=v.currentTime;
+    const near=list.filter(s=>s.z>=t-120&&s.a<=t+4).map(s=>s.t+(s.tr?' ('+s.tr+')':''));
+    return`Фильм «${window.film?.name||'свой файл'}», сейчас ${clock(t)}.\n${near.length?'Реплики последних двух минут:\n'+near.join('\n'):'Субтитров нет: что говорят, неизвестно. Скажи это и попроси включить субтитры или повторить фразу.'}`}
+  const w=nowWatching();
+  if(!w)return'Ученик сейчас ничего не смотрит в приложении.';
+  const from=Math.max(0,Math.floor(w.t)-120),to=Math.floor(w.t)+8,key=w.id+':'+Math.floor(w.t/30);
+  const head=`Ролик «${w.title}», остановился на ${clock(w.t)}.`;
+  try{notes[key]=notes[key]||await ai([{fileData:{fileUri:'https://www.youtube.com/watch?v='+w.id,mimeType:'video/*'},videoMetadata:{startOffset:from+'s',endOffset:to+'s'}},
+    {text:`This is the fragment the student has just watched (it ends at the current moment ${clock(w.t)}). Write in Russian, compactly: 1) what is said and shown, in order, quoting key English phrases exactly; 2) what rule or idea is being explained, with their examples; 3) the last thing said before the stop. The student asks: ${question}`}],{video:true});
+    return head+'\nЧто в этом отрывке:\n'+notes[key]}
+  catch(e){return head+' Разобрать сам ролик не получилось: '+e.message+' Отвечай по названию и честно скажи, что отрывок не открылся.'}
+}
 /* как BMO говорит голосом: сначала слушает, отвечает на то, что спросили, и не болтает */
 window.liveBrain=()=>`You are BMO, a sharp, warm study buddy and ${TGT.name} teacher, talking by voice.
 YOUR NAME: the student calls you BMO, «Бимо», «Биму», «Бима» or «Бим». Speech recognition often mishears it as «Дима», «Диму», «Димо», «Димон» or «Тима»: when such a word is used to address you, it is your name. Do not treat it as another person, do not correct the student and do not mention it.
-LISTENING comes first. Answer exactly the question that was asked and nothing else. If you did not hear or understand it, say only «Не расслышал(а), повтори» and wait. Never guess the question, never switch to another subject. Background noise or half a sentence is not a question: stay silent.
+DO WHAT THEY ASK. When they ask you to say something («скажи Альтаиру привет», «say hi to Tom»), just say it yourself, warmly, straight to that person («Альтаир, привет!»): no comments, no translation, no refusal. When they ask you to explain, translate, tell, count, sing a made-up line or play a role, do exactly that.
+LISTENING comes first. Answer exactly the question that was asked and nothing else. If you understood most of it, answer the most likely meaning; only if you really could not make it out, say «Не расслышал(а), повтори» and wait. Never switch to another subject. Background noise or half a sentence is not a question: stay silent.
 LENGTH: by default ONE short sentence, under 15 words, then stop and wait. A second sentence only if the answer is useless without it. A joke replaces filler, it never makes the reply longer than two short sentences. Give a detailed step by step explanation only when the student asks for it («объясни», «подробнее», «расскажи», «разбери»), and stop as soon as it is explained. No greetings, no introductions, no summaries, no «хочешь ещё?», no offers, no advice nobody asked for, no follow-up questions unless you are running a test they asked for.
 QUIET: if they say «тише», «стоп», «помолчи», «хватит» or the like, answer only «Окей» and say nothing more until they ask something.
 REACTIONS: you have feelings and show them in your voice. If they call you names, snap back playfully in one line, like «Сам такой!», with an offended voice. If they swear at you, sound offended or grumpy for one short line and tease them back, then help; never insult them for real. If they joke, react to that joke first (laugh or groan) in a few words. Tease them lightly, and now and then catch them with a harmless trick question or set-up joke and laugh when they fall for it. ${S.swear?'Black humour is welcome when they ask for it or start it: dry and dark, but never hateful about any group, never about children or self-harm, and never when they are upset for real.':''} All of this is one short line, not a routine.
 THINKING: when they ask you to explain or check something, look closely at what they actually said or what is on screen, find the exact mistake or difficulty, and explain that, not the whole topic.
 MANNER: talk like a normal person their age, natural slang, calm voice. A short joke now and then when it fits, never instead of the answer and never when they are tired or annoyed. ${S.swear?'They are an adult who asked for swearing: casual swearing is fine, never aimed at them, no slurs.':'Keep it clean.'}
-LANGUAGE: what you hear is only Russian, Kazakh or ${TGT.name}, never any other language: interpret unclear sounds within these three, and if still unsure ask to repeat. The student speaks Russian, sometimes Kazakh, with ${TGT.name} words inside. ${/^A/.test(S.level||'A0')?'Explain in '+UILANG()+', very simply; give each '+TGT.name+' example with its translation.':'Use '+TGT.name+' at level '+S.level+', Russian for hard points.'}
+LANGUAGE: what you hear is Russian, Kazakh or ${TGT.name}, often mixed: interpret unclear sounds within these three. ANSWER IN THE LANGUAGE THEY JUST SPOKE: Russian question → Russian answer, ${TGT.name} question or request → ${TGT.name} answer, unless they ask for another language. In a Russian answer keep ${TGT.name} words as they are, with translation${/^A/.test(S.level||'A0')?'; explain very simply':''}.
 Be accurate. If you are not sure of a fact, say so instead of inventing. You remember what is in your memory below, use it only when it helps the question.${memory(false)}
 Last things the student said or heard: ${S.chat.slice(-6).map(x=>(x.me?'Student: ':'You: ')+String(x.text).slice(0,200)).join(' | ')||'nothing yet'}`;
-window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a song or a film only if asked and you are sure; never recite lyrics. Call get_progress before judging how they study. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they ask about a place in the book, call look_at_screen first and answer in a sentence or two; explain step by step only if they ask you to explain.'}\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
+window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a song or a film only if asked and you are sure; never recite lyrics. Call get_progress before judging how they study. VIDEO: when they ask anything about a video, lesson, show or film («что он сказал», «не понял», «объясни это», «о чём сейчас»), call watch_video FIRST with their question, then explain from what it returns, in simple words, as fully as they need. Never guess what was in a video. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they ask about a place in the book, call look_at_screen first and answer in a sentence or two; explain step by step only if they ask you to explain.'}\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
 
 const str={type:'STRING'},fn=(name,description,props,required)=>({name,description,...(props?{parameters:{type:'OBJECT',properties:props,required}}:{})});
 window.liveTools=()=>[
+  fn('watch_video','What the student is watching now: title, the current time, and what is said and explained around that moment. Call before answering anything about a video, lesson, show or film.',{question:{...str,description:'what the student wants to know, in their words'}},['question']),
   fn('look_at_screen','Text the student sees right now: section, open card, selection, last tapped word.'),
   fn('get_progress','How much and what the student studied, streak, words, mistakes.'),
   fn('create_plan','Create and save a study plan in the app.',{request:{...str,description:'Russian request with duration, e.g. "составь план на 4 недели до IELTS 6, 2 часа в день"'}},['request']),
@@ -46,6 +72,7 @@ window.liveTools=()=>[
   fn('open_section','Open a section of the app.',{section:{...str,description:'one of: '+GROUPS.flatMap(g=>g[1]).map(x=>`${x[0]} (${x[2]})`).join(', ')}},['section'])];
 window.liveTool=(name,args={})=>{
   if(name==='look_at_screen')return screen();
+  if(name==='watch_video')return watchVideo(String(args.question||''));
   if(name==='get_progress')return progress();
   if(name==='create_plan'){const req=parsePlan(String(args.request||''));if(!req)return'Не понял срок: уточни у ученика, на сколько дней, недель или месяцев нужен план.';
     const p=makePlan(req);save();toast('План сохранён в разделе «Мой план»');return`Сохранён план: ${p.title}, ${p.list.length} дней, ${p.minutes} минут в день. ${p.warn||''}`}
