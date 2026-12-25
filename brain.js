@@ -88,6 +88,7 @@ const chatFormat=()=>`
 Output format, plain text, no JSON at the start:
 first line: one mood tag in square brackets from [happy] [laugh] [sad] [shocked] [think] [confused] [angry] [mischievous] [idle]
 then your reply.
+In the transcript write your own name as «Бимо» even if it sounds like «Дима» or «Диму» and is used to address you.
 Then, only if needed, a line containing ### followed by JSON: {"heard":"exact transcript for audio","fixes":[{"wrong":"","right":"","why":"in ${UILANG()}"}],"course":null,"remember":""}
 Put into "remember" one short new fact worth remembering for good about the student (goal, deadline, level, what they like, how they want to be taught, their way of speaking), otherwise leave it empty.
 Fill "course" only when the student asks for a study plan or gives a deadline: {"goal":"","deadline":"YYYY-MM-DD","minutes":120,"method":"","steps":[{"from":1,"to":1,"title":"","do":""}]}. Today is ${dstr()}.`;
@@ -111,7 +112,9 @@ say=function(t,rate=S.rate){hush();if(!window.speechSynthesis)return toast('Эт
 /* ---------- живой разговор: голос идёт к BMO непрерывно, он отвечает вслух, его можно перебить ---------- */
 let live=null;
 /* короткая просьба помолчать целиком: «тише», «биму, стоп», «всё, хватит» */
-const QUIET=/^(?:(?:эй|биму|бимо|бмо|bmo|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо))*[\s,!.?]*$/i;
+/* распознавание речи слышит «Бимо» как «Дима»: в начале фразы это обращение к BMO */
+const myName=t=>String(t).replace(/^(\s*(?:(?:эй|ну|привет|так)[\s,!]+)?)Дим(?:а|у|о|он)(?=[\s,!?.]|$)/i,'$1Бимо');
+const QUIET=/^(?:(?:эй|биму|бимо|бим|бмо|bmo|дима|диму|димо|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо|дима|диму|димо))*[\s,!.?]*$/i;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSize=200',{headers:{'x-goog-api-key':S.key}})).json();
@@ -189,7 +192,7 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
         let x={};try{x=JSON.parse(all.split('###')[1].replace(/```(json)?/g,'').trim())}catch(e){}
         const fixes=(x.fixes||[]).filter(f=>f.wrong);
         if(x.course?.steps?.length){S.course={...x.course,start:dstr(),minutes:Math.min(600,Math.max(15,+x.course.minutes||S.minutes))};S.minutes=S.course.minutes;toast('Курс сохранён, он на странице «Сегодня»')}
-        keep(x.heard||shown,1);keep(reply);S.chat[S.chat.length-1].fixes=fixes;S.chat=S.chat.slice(-200);if(x.remember&&!S.memory.includes(x.remember))S.memory=[...S.memory,String(x.remember).slice(0,160)].slice(-60);S.mistakes.push(...fixes);S.mistakes=S.mistakes.slice(-200);today().msgs++;save();
+        keep(myName(x.heard||shown),1);keep(reply);S.chat[S.chat.length-1].fixes=fixes;S.chat=S.chat.slice(-200);if(x.remember&&!S.memory.includes(x.remember))S.memory=[...S.memory,String(x.remember).slice(0,160)].slice(-60);S.mistakes.push(...fixes);S.mistakes=S.mistakes.slice(-200);today().msgs++;save();
         if(S.live)say(reply);else chunksOf(reply.slice(spoken)).forEach(c=>speakChunk(c,S.rate));
         if(box.isConnected){box.innerHTML=S.chat.map(bubble2).join('');box.scrollTop=1e9;wire()}
       }catch(e){bot.textContent=e.message;toast(e.message)}finally{sending=false;busy=false}}
