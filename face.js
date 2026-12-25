@@ -11,232 +11,82 @@ function paint(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT
   list.forEach(t=>{if(t.parentElement?.closest('textarea,script,.pre,.msg.me,.msg>div'))return;const s=document.createElement('span');s.innerHTML=esc(t.data).replace(/\[\[(\w+)\]\]/g,(m,n)=>P[n]?ic(n):m);t.replaceWith(...s.childNodes)})}
 new MutationObserver(m=>{m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1)paint(n);else if(n.nodeType===3&&n.data.includes('[[')&&n.parentNode)paint(n.parentNode)}))}).observe(document.body,{childList:true,subtree:true});
 
-/* ---------- живой BMO: кукла по дизайну пользователя, руки, ноги и лицо двигаются сами ---------- */
-const POSE={idle:1,happy:1,laugh:1,sad:1,shocked:1,think:1,listening:1,confused:1,angry:1,annoyed:1,furious:1,frowning:1,evil:1,mischievous:1,excited:1};
-let face='idle',faceUntil=0,hurt=0;
-window.faceMood=(m,ms=7000)=>{if(m==='frowning'&&face!=='frowning')hurt++;face=POSE[m]?m:'idle';faceUntil=Date.now()+Math.max(ms,3800)};
+/* ---------- BMO в полный рост: настроение, речь, танец (кадры вырезаны из картинок пользователя) ---------- */
+const POSE={idle:'front',happy:'joy',laugh:'yawn',sad:'sad',shocked:'surprised',think:'thinking',listening:'front',confused:'confused',angry:'angry',annoyed:'annoyed',furious:'furious',frowning:'frowning',evil:'evil',mischievous:'mischievous',excited:'excited'};
+const TALK=['front'];
+const DANCE=[...Array(12).keys()].map(i=>'walk'+i);
+/* рты для речи: от закрытого до широко открытого */
+const MOUTHS=[['say_rest'],['say_mbp','say_oo'],['say_eh','say_th'],['say_oh','say_ee'],['say_aa','say_ee']];
+const LIVELY=['front','joy','mischievous','wink','grin','evil','excited','surprised','smug','annoyed','yawn','thinking','neutral','frowning','angry','confused','mad','sad','furious','rage'];
+const EARS=['front','smug','front','joy'];
+const CHAT=['joy','grin','wink','excited','smug'];
+const SPRITES=[...new Set([...Object.values(POSE),...LIVELY,...TALK,...DANCE,...MOUTHS.flat(),'side','back'])];
+addEventListener('load',()=>setTimeout(()=>SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})}),1200));
+let face='idle',faceUntil=0,danceUntil=0,lastBeat=-1;
+document.addEventListener('click',e=>{if(e.target.matches('.stage .bm,.banner .bm'))danceUntil=Date.now()+9000});
+window.faceMood=(m,ms=7000)=>{face=POSE[m]?m:'idle';faceUntil=Date.now()+ms};
+const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMO" draggable="false">`;
 const isTalking=()=>window.liveTalking||window.speechSynthesis?.speaking||(audio&&!audio.paused&&!audio.ended);
+/* кадры раскадровки идут по часам экрана, между ними мягкое покачивание, поэтому без рывков */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-
-const INK='#14231f',ARM='#7cc0c6',LEG='#5f9fa0';
-const limb=(k,c)=>`<path data-k="${k}o" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path data-k="${k}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`;
-const hand=k=>`<g data-k="${k}"><path d="M2 -5 Q14 -10 17 -6 M5 0 H19 M2 5 Q13 10 16 8" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M2 -5 Q14 -10 17 -6 M5 0 H19 M2 5 Q13 10 16 8" fill="none" stroke="${ARM}" stroke-width="3" stroke-linecap="round"/><circle r="9" fill="${ARM}" stroke="${INK}" stroke-width="3.5"/></g>`;
-const foot=k=>`<path data-k="${k}" d="M-6 -9 Q4 -12 8 -5 Q22 -5 22 2 Q22 8 12 8 L-4 8 Q-9 8 -9 2 Z" fill="${LEG}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`;
-function puppetSvg(small){
-  return`<svg class="face bm" data-small="${small?1:''}" viewBox="${small?'50 80 300 345':'-80 40 560 390'}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="BMO">
-<g data-k="all"><ellipse data-k="shadow" cx="200" cy="414" rx="100" ry="9" fill="#000" opacity=".28"/>
-${limb('lleg',LEG)}${limb('rleg',LEG)}${foot('lfoot')}${foot('rfoot')}
-<g data-k="body" stroke="${INK}" stroke-width="4" stroke-linejoin="round">
-  <path data-k="top" fill="#86e0c8"/>
-  <g data-k="sideL"><rect x="-40" y="-200" width="80" height="200" rx="7" fill="#4c9f8d" vector-effect="non-scaling-stroke"/>
-    <g stroke="none" fill="${INK}"><circle cx="-16" cy="-176" r="3.6"/><circle cx="0" cy="-180" r="3.6"/><circle cx="16" cy="-176" r="3.6"/><circle cx="-16" cy="-160" r="3.6"/><circle cx="0" cy="-164" r="3.6"/><circle cx="16" cy="-160" r="3.6"/>
-    <text transform="translate(-11 -146) rotate(90)" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="31" letter-spacing="1">BMO</text><ellipse cx="0" cy="-42" rx="14" ry="15"/></g></g>
-  <g data-k="sideR"><rect x="-40" y="-200" width="80" height="200" rx="7" fill="#4c9f8d" vector-effect="non-scaling-stroke"/>
-    <rect x="-52" y="-66" width="12" height="16" rx="3" fill="#ffe24a" stroke-width="3"/><rect x="-54" y="-40" width="14" height="24" rx="5" fill="#ee3a4e" stroke-width="3"/><ellipse cx="0" cy="-84" rx="14" ry="15" fill="${INK}" stroke="none"/></g>
-  <g data-k="back"><rect x="-80" y="-200" width="160" height="200" rx="9" fill="#58ab97" vector-effect="non-scaling-stroke"/>
-    <g stroke="none" fill="${INK}"><circle cx="-26" cy="-164" r="4"/><circle cx="0" cy="-164" r="4"/><circle cx="26" cy="-164" r="4"/><circle cx="-26" cy="-142" r="4"/><circle cx="0" cy="-142" r="4"/><circle cx="26" cy="-142" r="4"/></g></g>
-  <g data-k="front"><rect x="-80" y="-200" width="160" height="200" rx="9" fill="#62bba5" vector-effect="non-scaling-stroke"/><g transform="translate(-20 0)">
-  <rect x="-40" y="-184" width="120" height="88" rx="13" fill="#d9fce9"/>
-  <rect x="-33" y="-84" width="64" height="10" rx="3" fill="#1d4a3f" stroke-width="3"/>
-  <circle cx="70" cy="-79" r="7" fill="#1b2a86" stroke-width="3"/>
-  <path d="M-28 -62 h11 v10 h10 v11 h-10 v10 h-11 v-10 h-10 v-11 h10 z" fill="#ffe24a" stroke-width="3"/>
-  <path d="M46 -64 L57 -46 H35 Z" fill="#2fc6e8" stroke-width="3"/>
-  <circle cx="76" cy="-55" r="8" fill="#2bd46c" stroke-width="3"/>
-  <circle cx="58" cy="-28" r="15" fill="#ee3a4e" stroke-width="3.5"/>
-  <path d="M-32 -15 h19 M-2 -15 h19" stroke="#1b2a86" stroke-width="7" stroke-linecap="round" fill="none"/>
-  <g fill="none" stroke-linecap="round" stroke-width="3.6">
-    <path data-k="eyeL"/><path data-k="eyeR"/><path data-k="browL"/><path data-k="browR"/><path data-k="lidL"/><path data-k="lidR"/>
-    <path data-k="mouth" stroke-linejoin="round"/>
-    <text data-k="q" x="62" y="-158" font-size="30" font-weight="700" font-family="Arial" fill="${INK}" stroke="none">?</text>
-  </g>
-  </g></g>
-</g>
-${limb('larm',ARM)}${limb('rarm',ARM)}${hand('lhand')}${hand('rhand')}
-</g><g data-k="zz" fill="#cfe9e0" font-family="Arial" font-weight="700"><text x="120" y="250" font-size="22">z</text><text x="140" y="222" font-size="28">z</text><text x="166" y="190" font-size="36">Z</text></g>
-</svg>`;
-}
-const faceSvg=()=>puppetSvg(false);
-
-/* ---------- позы: у каждой свои цели, пружины плавно ведут к ним ---------- */
-/* руки в координатах тела (кисть x,y и локоть x,y), ноги в координатах пола */
-const BASE={yaw:0,px:0,pz:0,bx:0,by:0,rot:0,sx:1,sy:1,
-  lhx:-122,lhy:-22,lex:-132,ley:-66, rhx:132,rhy:-22,rex:142,rey:-68,
-  lfx:-32,lfy:0,lkx:0,lky:0, rfx:52,rfy:0,rkx:0,rky:0,
-  eo:1,arc:0,lid:0,bt:0,gx:0,gy:0, mw:30,mo:0,mc:.8,mx:0, q:0,zz:0};
-const arms=(lhx,lhy,lex,ley,rhx,rhy,rex,rey)=>({lhx,lhy,lex,ley,rhx,rhy,rex,rey});
-const SIT={by:50,lfx:-66,lfy:6,lkx:-30,lky:-8,rfx:92,rfy:6,rkx:30,rky:-8,...arms(-112,-20,-134,-62,122,-20,146,-62)};
-const P_={
-  stand:{},
-  happy:{arc:1,mc:1,mw:36,mo:.25,by:-5,...arms(-140,-55,-135,-45,150,-55,146,-45)},
-  excited:{mc:1,mo:.7,mw:40,by:-8,...arms(-135,-150,-150,-80,150,-150,166,-80)},
-  laugh:{arc:1,mc:1,mw:46,mo:1,rot:8,sy:.95,by:10,...arms(-14,-42,-140,-30,56,-34,150,-26),lkx:-10,rkx:10},
-  angry:{bt:1,mc:-1,mw:22,mo:.3,rot:-3,...arms(-132,-104,-148,-48,140,-104,158,-48),lfx:-48,rfx:70},
-  furious:{bt:1.4,mc:-1,mw:40,mo:.8,arc:0,eo:.7,by:2,...arms(-140,-138,-156,-70,150,-138,168,-70),lfx:-56,rfx:78},
-  annoyed:{lid:.55,mc:0,mw:22,gx:7,rot:-4,...arms(-72,-36,-160,-62,112,-36,166,-66)},
-  frowning:{bt:-1,mc:-.8,mw:22,eo:.45,gy:5,by:8,sy:.97,rot:-2,...arms(-108,2,-112,-48,116,2,122,-50)},
-  sad:{bt:-1.2,mc:-1,mw:24,eo:0,by:12,sy:.95,rot:3,...arms(-100,6,-106,-40,108,6,116,-42)},
-  evil:{bt:.9,mc:1,mw:40,lid:.3,gx:-4,...arms(46,-62,-128,-36,-46,-52,150,-30)},
-  mischievous:{lid:.45,mc:1,mw:34,gx:6,rot:3,...arms(8,-58,-134,-44,34,-62,150,-42)},
-  think:{rot:-5,gx:9,gy:-8,mc:-.15,mw:20,mx:8,bt:-.35,...arms(44,-52,-124,-24,50,-108,158,-34)},
-  facepalm:{eo:0,bt:-.8,mc:-.8,mw:22,rot:-4,by:4,...arms(-106,-6,-118,-52,34,-146,158,-60)},
-  shocked:{mo:.75,mc:0,mw:18,by:-12,sy:1.04,...arms(-146,-128,-140,-60,156,-128,152,-60)},
-  confused:{rot:8,q:1,mc:.2,mw:20,mx:-6,gx:5,gy:-5,...arms(-120,-20,-132,-66,92,-206,182,-130)},
-  listening:{rot:6,mc:.9,mw:24,gx:4,...arms(-118,-26,-130,-68,106,-152,176,-78)},
-  wave:{mc:1,mw:36,mo:.3,rot:-3,rhx:158,rhy:-178,rex:160,rey:-96},
-  yawn:{eo:0,mo:1,mw:24,mc:0,by:-6,sy:1.05,...arms(-132,-190,-158,-110,150,-190,178,-110)},
-  look:{gx:-12,mc:.6,rot:-4},
-  sit:{...SIT,mc:.9},
-  sitThink:{...SIT,gx:9,gy:-8,mc:-.1,mw:20,mx:8,rot:-4,...arms(40,-40,-124,-6,50,-106,160,-30)},
-  sitHappy:{...SIT,arc:1,mc:1,mw:34,rot:5},
-  lie:{rot:-90,bx:104,by:-42,eo:0,mc:.5,mw:18,zz:1,lfx:170,lfy:-46,rfx:162,rfy:-128,lkx:0,lky:-20,rkx:0,rky:-20,...arms(-96,-52,-112,-20,26,-40,126,-30)},
-  liesit:{...SIT}
-};
-/* занятия в покое: [поза, сколько секунд] */
-const IDLE=[['stand',3],['walk',0],['happy',3],['turn',5.5],['laugh',3.4],['circle',10],['shocked',2.4],['evil',3],['frowning',3],['angry',3],['sad',3],['stand',2],['think',5],['walk',0],['sit',6],['sitThink',5],['sit',2],['stand',2],['wave',3],['look',3],['walk',0],['mischievous',3],['yawn',2.6],['sit',3],['lie',9],['sit',2.5],['stand',3],['confused',3],['facepalm',3],['annoyed',3],['sitHappy',4]];
-const CLICKS=['turn','circle','wave','laugh','sit','shocked','happy','lie','think'];
-const puppets=new WeakMap();
-function makePuppet(el){
-  const n={};el.querySelectorAll('[data-k]').forEach(e=>n[e.dataset.k]=e);
-  const v={...BASE},s={};for(const k in v)s[k]=0;
-  return{n,v,vel:s,small:!!el.dataset.small,act:'stand',until:0,step:0,goal:0,phase:0,blink:0,click:'',clickUntil:0,mouth:0};
-}
-document.addEventListener('click',e=>{const el=e.target.closest?.('.stage svg.bm,.banner svg.bm');if(!el)return;const p=puppets.get(el);if(!p)return;p.click=CLICKS[Math.floor(Math.random()*CLICKS.length)];p.since=performance.now();p.clickUntil=performance.now()+(p.click==='lie'?6000:p.click==='circle'?9600:p.click==='turn'?5200:3500)});
-
-function goals(p,now){
-  const t=now/1000,talking=isTalking(),listening=rec?.state==='recording'||window.liveListening&&!talking;
-  const moody=face!=='idle',busyNow=moody||talking||listening;
-  let act;
-  if(moody)act=face==='frowning'&&hurt%2?'facepalm':face==='angry'&&now%5200>3600?'facepalm':face;
-  else if(now<p.clickUntil)act=p.click;
-  else if(talking)act='talk';
-  else if(listening)act='listening';
-  else{
-    if(now>p.until){
-      let [a,sec]=IDLE[p.step++%IDLE.length];
-      if((a==='walk'||a==='circle'||a==='turn')&&(calm||p.small&&a!=='turn'))[a,sec]=['stand',3];
-      if(a==='lie'&&p.small)[a,sec]=['sit',5];
-      p.act=a;p.since=now;
-      if(a==='walk'){p.goal=(p.goal>20?-1:p.goal<-20?1:Math.random()<.5?-1:1)*(55+Math.random()*45);p.until=now+Math.abs(p.goal-p.v.bx)*22+500}
-      else p.until=now+sec*1000;
-    }
-    act=p.act;
+/* смена выражения: прежний кадр тает поверх нового, поэтому картинка не «прыгает» */
+function swap(img,src,ms){
+  const box=img.parentNode,w=img.offsetWidth,h=img.offsetHeight;
+  if(ms&&w&&!img._ghost){
+    const g=img.cloneNode(),cs=getComputedStyle(img);g.className='bm-ghost';g.removeAttribute('alt');
+    g.style.cssText=`position:absolute;left:${img.offsetLeft}px;top:${img.offsetTop}px;width:${w}px;height:${h}px;margin:0;object-fit:${cs.objectFit};object-position:${cs.objectPosition};transform-origin:${cs.transformOrigin};transform:${img.style.transform};filter:${cs.filter};pointer-events:none;transition:opacity ${ms}ms ease-in-out`;
+    box.append(g);img._ghost=g;g.getBoundingClientRect();g.style.opacity='0';
+    setTimeout(()=>{g.remove();img._ghost=null},ms+30);
   }
-  if(busyNow){p.until=now+1200;p.act='stand'}
-  if(act!=='lie'&&p.v.rot<-25)act='sit';
-  const g={...BASE,...P_[act]};
-  const walking=act==='walk'||(busyNow&&Math.abs(p.v.bx)>14&&p.v.by<20&&!calm);
-  let w=7.5;
-  const front=Math.round(p.v.yaw/360)*360;g.yaw=front;
-  if(act==='turn'){const k=Math.min(1,(now-p.since)/4600);g.yaw=360*(k*k*(3-2*k));w=8}
-  if(act==='circle'){
-    /* идёт по кругу: лицо всегда смотрит по ходу движения */
-    const k=Math.min(1,(now-p.since)/9000),f=k*Math.PI*2;
-    g.px=Math.sin(f)*105;g.pz=(Math.cos(f)-1)*55;g.yaw=k<1?58+k*360:360;w=7;
-    if(k<1){p.phase+=.085;g.by=-Math.abs(Math.cos(p.phase))*6;g.step=1}
-  }
-  if(walking){
-    const to=act==='walk'?p.goal:0,dx=to-p.v.bx;
-    if(Math.abs(dx)>3){
-      const dir=Math.sign(dx);p.phase+=.075;
-      const sn=Math.sin(p.phase),cs=Math.cos(p.phase);
-      g.bx=p.v.bx+dir*13;g.rot=dir*3;g.by=-Math.abs(cs)*6;g.gx=dir*7;
-      g.lfx=p.v.bx-26+sn*24*dir;g.lfy=-Math.max(0,cs)*20;g.rfx=p.v.bx+48-sn*24*dir;g.rfy=-Math.max(0,-cs)*20;
-      g.lky=g.lfy*.4;g.rky=g.rfy*.4;g.lhx=-122+sn*26;g.rhx=132+sn*26;g.lhy=g.rhy=-26;
-      w=11;
-    }else{g.bx=to;g.lfx+=to;g.rfx+=to;if(act==='walk')p.until=Math.min(p.until,now+300)}
-  }else if(act!=='lie'){g.bx=p.v.bx;g.lfx+=p.v.bx;g.rfx+=p.v.bx}
-  if(act==='talk'){const k=Math.sin(t*1.9),j=Math.sin(t*1.3+2);Object.assign(g,{mc:.8,mw:28,rot:k*2,rhx:138+k*14,rhy:-66-Math.max(0,k)*34,rex:152,rey:-50,lhx:-124-j*10,lhy:-34-Math.max(0,j)*22})}
-  /* живые мелочи: дыхание, тряска от смеха, топот от злости, взмах рукой */
-  g.sy+=Math.sin(t*2.1)*.008;g.lhy+=Math.sin(t*2.1)*2.5;g.rhy+=Math.sin(t*2.1+.6)*2.5;
-  if(act==='laugh'){g.by+=Math.sin(t*15)*4.5;g.rot+=Math.sin(t*7.5)*2.2;g.mo=.65+Math.abs(Math.sin(t*7.5))*.45;w=12}
-  if(act==='angry'||act==='furious'){const st=Math.max(0,Math.sin(t*7));g.rfy=-st*20;g.rky=-st*14;g.lhy+=Math.sin(t*14)*6;g.rhy+=Math.sin(t*14+1.5)*6;w=10}
-  if(act==='wave'){g.rhx+=Math.sin(t*7)*22;w=10}
-  if(act==='think'||act==='sitThink')g.rhy+=Math.sin(t*3.2)*4;
-  if(talking){
-    const vol=window.liveTalking?window.voiceLevel?.()??0:Math.abs(Math.sin(t*11)*Math.sin(t*4.3))*.14;
-    p.mouth+=(Math.min(1,vol*7)-p.mouth)*.35;g.mo=Math.max(act==='talk'?0:g.mo*.3,p.mouth);
-  }
-  return{g,w,act,talking};
+  img.src=src;
 }
-function limbPath(n,k,x1,y1,cx,cy,x2,y2){const d=`M${x1.toFixed(1)} ${y1.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;n[k].setAttribute('d',d);n[k+'o'].setAttribute('d',d)}
-function eye(n,k,side,v,open){
-  const x=20+side*29+v.gx*.7,y=-148+v.gy*.6,e=n['eye'+k];
-  if(v.arc>.5){e.setAttribute('d',`M${x-8} ${y+2} Q${x} ${y-8*v.arc} ${x+8} ${y+2}`);e.setAttribute('fill','none')}
-  else if(open<.55){e.setAttribute('d',`M${x-7} ${y} Q${x} ${y+4} ${x+7} ${y}`);e.setAttribute('fill','none')}
-  else{const rx=3.2,ry=4.6;e.setAttribute('d',`M${x-rx} ${y} a${rx} ${ry} 0 1 0 ${rx*2} 0 a${rx} ${ry} 0 1 0 ${-rx*2} 0z`);e.setAttribute('fill',INK)}
-  const b=n['brow'+k],tilt=v.bt*6;
-  b.setAttribute('d',`M${x-side*9} ${y-15+tilt} L${x+side*9} ${y-15-tilt*.6}`);b.setAttribute('opacity',Math.min(1,Math.abs(v.bt)).toFixed(2));
-  const l=n['lid'+k];l.setAttribute('d',`M${x-10} ${y-7+v.lid*5} L${x+10} ${y-7+v.lid*5}`);l.setAttribute('opacity',Math.min(1,v.lid*2.4).toFixed(2));
+let mouth='say_rest',mouthAt=0,seen='idle',seenAt=0,move={x:0,y:0,r:0,s:1},last=0;
+/* рот следует за громкостью голоса; у озвучки телефоном громкости нет, там слоги идут по кругу */
+function lips(now){
+  if(now-mouthAt<110)return mouth;mouthAt=now;
+  const v=window.liveTalking?window.voiceLevel?.():null;
+  const i=v==null?[1,3,2,4,0,2,3,1][Math.floor(now/110)%8]:v<.015?0:v<.05?1:v<.1?2:v<.17?3:4;
+  return mouth=MOUTHS[i][Math.floor(now/340)%MOUTHS[i].length];
 }
-function draw(p,now){
-  const{n,v}=p;
-  if(Math.abs(v.yaw-360)<.6&&!p.spinning){v.yaw-=360}
-  const a=v.rot*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a),ox=200+v.bx,oy=340+v.by;
-  /* поворот вокруг оси: 32 градуса это обычный вид в три четверти */
-  const T=(32+v.yaw)*Math.PI/180,C=Math.cos(T),Sn=Math.sin(T),turned=Math.min(1,Math.min(Math.abs(v.yaw),Math.abs(360-v.yaw))/35);
-  const mix=(a,b)=>a+(b-a)*turned;
-  const side=(k,on,cx,sx)=>{const e=n[k];e.style.display=on>.03?'':'none';if(on>.03)e.setAttribute('transform',`translate(${(cx-5).toFixed(2)} 0) scale(${sx.toFixed(4)} 1)`)};
-  side('front',C,40*Sn,C);side('back',-C,-40*Sn,-C);side('sideL',Sn,-80*C,Sn);side('sideR',-Sn,80*C,-Sn);
-  const pt=(x,z)=>`${(x*C+z*Sn-5).toFixed(1)} ${(-206+(-x*Sn+z*C)*.17).toFixed(1)}`;
-  n.top.setAttribute('d',`M${pt(-78,-40)} L${pt(78,-40)} L${pt(78,40)} L${pt(-78,40)}Z`);
-  const depth=1+v.pz/700;
-  n.all.setAttribute('transform',`translate(${(200+v.px).toFixed(2)} ${(410+v.pz*.22).toFixed(2)}) scale(${depth.toFixed(4)}) translate(-200 -410)`);
-  const stepping=p.walking?Math.sin(p.phase):0;
-  const at=(x,y)=>[ox+x*cs-y*sn,oy+x*sn+y*cs];
-  n.body.setAttribute('transform',`translate(${ox.toFixed(2)} ${oy.toFixed(2)}) rotate(${v.rot.toFixed(2)})`);
-  [['l',-24,-34,'lfoot'],['r',48,34,'rfoot']].forEach(([s,hx,x3,f])=>{
-    const go=(s==='l'?1:-1)*stepping;
-    const[hX,hY]=at(mix(hx,x3*C-5),-6),fx=200+mix(v[s+'fx'],x3*C-5+go*26*Sn),fy=404+v[s+'fy']-(p.walking?Math.max(0,(s==='l'?1:-1)*Math.cos(p.phase))*18:0);
-    const toe=turned>.3&&Math.abs(Sn)>.45?Math.sign(Sn):s==='l'?-1:1;
-    limbPath(n,s+'leg',hX,hY,(hX+fx)/2+v[s+'kx'],(hY+fy)/2+v[s+'ky'],fx,fy);
-    n[f].setAttribute('transform',`translate(${fx.toFixed(1)} ${(fy+2).toFixed(1)}) scale(${toe} 1)`);
-  });
-  [['l',-80,-44,-1],['r',95,-84,1]].forEach(([s,sx,sy,q])=>{
-    const swing=-q*stepping*24*Sn;
-    const[aX,aY]=at(mix(sx,q*78*C-5),sy),[eX,eY]=at(mix(v[s+'ex'],q*122*C-5+swing*.5),mix(v[s+'ey'],-64)),[hX,hY]=at(mix(v[s+'hx'],q*112*C-5+swing),mix(v[s+'hy'],-22));
-    /* дальняя рука уходит за корпус */
-    const behind=turned>.3&&q*Sn>.55;
-    if(behind!==p[s+'back']){p[s+'back']=behind;const before=behind?n.body:n.zz;(behind?[s+'armo',s+'arm',s+'hand']:[s+'armo',s+'arm',s+'hand']).forEach(k=>behind?n.all.insertBefore(n[k],n.body):n.all.append(n[k]))}
-    limbPath(n,s+'arm',aX,aY,eX,eY,hX,hY);
-    n[s+'hand'].setAttribute('transform',`translate(${hX.toFixed(1)} ${hY.toFixed(1)}) rotate(${(Math.atan2(hY-eY,hX-eX)*180/Math.PI).toFixed(1)})`);
-  });
-  const front=v.by>26&&v.rot>-30;
-  if(front!==p.front){p.front=front;['llego','lleg','rlego','rleg','lfoot','rfoot'].forEach(k=>front?n.body.after(n[k]):n.all.insertBefore(n[k],n.body));if(front)['lfoot','rfoot','rleg','rlego','lleg','llego'].forEach(k=>n.body.after(n[k]))}
-  /* моргает сам */
-  if(now>p.blink)p.blink=now+2200+Math.random()*3200;
-  const left=p.blink-now,shut=left<150?Math.abs(left-75)/75:1,open=v.eo*shut;
-  eye(n,'L',-1,v,open);eye(n,'R',1,v,open);
-  const mx=20+v.mx+v.gx*.35,my=-119+v.gy*.3,h=v.mw/2,c=v.mc*9,o=Math.max(0,v.mo),y=my-c*.45;
-  if(o>.07){n.mouth.setAttribute('d',`M${mx-h} ${y} Q${mx} ${my+c-o*5} ${mx+h} ${y} Q${mx} ${my+c+o*34} ${mx-h} ${y}Z`);n.mouth.setAttribute('fill','#3f8f5e')}
-  else{n.mouth.setAttribute('d',`M${mx-h} ${y} Q${mx} ${my+c} ${mx+h} ${y}`);n.mouth.setAttribute('fill','none')}
-  n.q.setAttribute('opacity',Math.max(0,v.q).toFixed(2));
-  const z=Math.max(0,v.zz-.6)*2.5;n.zz.setAttribute('opacity',z.toFixed(2));
-  if(z)n.zz.setAttribute('transform',`translate(${(Math.sin(now/900)*5).toFixed(1)} ${(-((now/90)%14)).toFixed(1)})`);
-  n.shadow.setAttribute('cx',(ox-v.rot*-.9).toFixed(1));n.shadow.setAttribute('rx',(100+Math.abs(v.rot)*.6).toFixed(1));
-}
-let last=0;
 function animate(now){
   requestAnimationFrame(animate);
-  const dt=Math.min(.05,(now-last)/1000||.016);last=now;
-  if(document.hidden)return;
+  const all=$$('.bm');if(!all.length||document.hidden)return;
   if(faceUntil&&Date.now()>faceUntil){face='idle';faceUntil=0}
-  $$('svg.bm').forEach(el=>{
-    if(!el.getClientRects().length)return;
-    let p=puppets.get(el);if(!p)puppets.set(el,p=makePuppet(el));
-    const{g,w,act}=goals(p,now);p.walking=g.step||0;p.spinning=act==='turn'||act==='circle';
-    for(const k in BASE){
-      /* встать из положения лёжа получается не сразу: тело поворачивается медленнее рук */
-      const ww=k==='yaw'&&p.spinning?11:k==='rot'||k==='by'||k==='bx'?Math.min(w,w===11?11:6):w;
-      const steps=2,h=dt/steps;
-      for(let i=0;i<steps;i++){p.vel[k]+=((g[k]-p.v[k])*ww*ww-2*ww*p.vel[k])*h;p.v[k]+=p.vel[k]*h}
-    }
-    draw(p,now);
-  });
+  const talking=isTalking(),listening=rec?.state==='recording'||window.liveListening&&!talking;
+  if(face!==seen){seen=face;seenAt=now}
+  const since=now-seenAt,moody=face!=='idle'&&face!=='think';
+  /* новое настроение сначала видно целиком, потом снова рот; дальше изредка напоминает о себе */
+  const react=moody&&(since<2600||since%7000<1800);
+  const dance=Math.floor(now/170)%12,step=Math.floor(now/4200);
+  let n;
+  if(talking){
+    /* рот двигается, и каждые пару секунд на миг видно выражение: по настроению или по очереди */
+    n=react||now%5200<1300?(moody?POSE[face]:CHAT[Math.floor(now/5200)%CHAT.length]):lips(now);
+  }
+  else if(listening)n=react?POSE[face]:EARS[step%EARS.length];
+  else if(moody)n=POSE[face];
+  else if(Date.now()<danceUntil)n=DANCE[dance];
+  else{
+    /* в покое по очереди: все выражения с твоих листов, между ними танец и поворот кругом */
+    const k=step%(LIVELY.length+2);
+    n=k<LIVELY.length?LIVELY[k]:k===LIVELY.length?DANCE[dance]:['front','side','back','side'][Math.floor(now/1050)%4];
+  }
+  if(calm)n=talking?lips(now):POSE[face];
+  /* тело движется без рывков: цель меняется вместе с настроением, а BMO плавно к ней подтягивается */
+  /* BMO стоит ровно: только тихое дыхание и подскок от смеха или удивления, без качания в стороны */
+  const t=now/1000,wave=sec=>Math.sin(t*2*Math.PI/sec);
+  let x=0,y=-Math.abs(wave(4.2))*.7,r=0,sc=1;
+  if(face==='laugh'||face==='excited')y=-Math.abs(wave(1.1))*2.4;
+  const jump=face==='shocked'&&since<900?-Math.sin(Math.PI*since/900)*5:0,pop=0,k=1-Math.exp(-Math.min(100,now-last)/420);last=now;
+  move.x+=(x-move.x)*k;move.y+=(y-move.y)*k;move.r+=(r-move.r)*k;move.s+=(sc-move.s)*k;
+  const style=calm?'':`translate(${move.x.toFixed(2)}%,${(move.y+jump).toFixed(2)}%) rotate(${move.r.toFixed(2)}deg) scale(${(move.s+pop*.05).toFixed(3)},${(move.s-pop*.03).toFixed(3)})`;
+  all.forEach(img=>{const src=`bmoo/${n}.webp`;const was=img.getAttribute('src')||'';
+    if(was!==src)swap(img,src,calm||/say_/.test(src)&&/say_/.test(was)?0:/walk/.test(src)&&/walk/.test(was)?0:/say_|walk/.test(src+was)?220:620);img.style.transform=style});
 }
 requestAnimationFrame(animate);
 
 /* маленький BMO на всех страницах */
-const dock=document.createElement('button');dock.id='dock';dock.title='Поговорить с BMO';dock.setAttribute('aria-label','Поговорить с BMO');dock.innerHTML=puppetSvg(true);dock.onclick=()=>location.hash='chat';document.body.append(dock);
+const dock=document.createElement('button');dock.id='dock';dock.title='Поговорить с BMO';dock.setAttribute('aria-label','Поговорить с BMO');dock.innerHTML=faceSvg();dock.onclick=()=>location.hash='chat';document.body.append(dock);
 
 /* страница разговора: BMO в полный рост на сцене */
 const baseChat=V.chat;
@@ -248,6 +98,6 @@ V.chat=()=>{const b=baseChat();return{html:b.html,init(r){b.init(r);
 const homeBase=V.home;
 V.home=()=>{const b=homeBase(),h=new Date().getHours(),hi=h<5?'Не спится?':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   const tiles=[['chat','chat','Поговори','живой разговор с разбором'],['lessons','book','Уроки','по порядку, с тестами'],['videos','play','Видео','уроки, шоу, сериалы'],['words','words','10 000 слов','учить и искать']];
-  const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMO</button></div>${puppetSvg(true)}</section>
+  const hero=`<section class="banner"><div><h2>${hi}.<br>Учим английский</h2><p>${streak()?'Дней подряд: '+streak():'Начни сегодня, хватит и 30 минут'}</p><button class="go" data-h="chat">Говорить с BMO</button></div>${faceSvg()}</section>
   <div class="bento">${tiles.map(([k,i,t,s])=>`<button class="t-${k}" data-h="${k}">${S.icons==='flat'||S.icons==='line'?`<i class="pic-ic flatpic tone-${k}">${ic(i)}</i>`:`<img class="pic-ic" src="bmoo/${k==='videos'?'ic_more':'ic_'+k}.webp" alt="">`}<b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
   return{html:hero+b.html,init(r){b.init(r);$$('[data-h]',r).forEach(x=>x.onclick=()=>location.hash=x.dataset.h)}}};
