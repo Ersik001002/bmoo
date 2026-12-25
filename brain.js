@@ -119,8 +119,12 @@ const myName=t=>String(t).replace(/^(\s*(?:(?:эй|ну|привет|так)[\s,
 const keepName=(t,said)=>{const b=String(t).match(/(?<![а-яё])бим[оуа]?(?![а-яё])/i);if(b)said.name=b[0];
   return said.name?String(t).replace(/(?<![а-яё])дим(?:а|у|о|он)(?![а-яё])/gi,said.name):myName(t)};
 /* в живом разговоре настроение BMO угадывается по его же словам */
-const VOICE_FACES=[['laugh',/ха-?ха|хех|лол|ахах|шучу|haha/i],['excited',/молодец|отлично|супер|круто|красав|огонь|great|awesome|well done/i],['sad',/жаль|сочувств|грустн|обидно|sorry/i],
+const VOICE_FACES=[['laugh',/ха-?ха|хех|лол|ахах|шучу|попал(?:ся|ась)|повёл(?:ся|ась)|подловил|haha|gotcha/i],['mischievous',/чёрн\w* юмор|черный юмор|мрачн/i],['excited',/молодец|отлично|супер|круто|красав|огонь|great|awesome|well done/i],['sad',/жаль|сочувств|грустн|обидно|sorry/i],
   ['shocked',/ого(?![а-яё])|ничего себе|офиге|вау|wow/i],['mischievous',/подмиг|секрет|хитр/i],['think',/хм+(?![а-яё])|дай подумать|let me think/i],['happy',/привет|рад[а]? |пожалуйста|hello/i]];
+const HEARD_MOODS=[['angry',/(?<![а-яё])(?:бля|сук[аи]|нахуй|пизд|хуй|хуе|ёб|еба|долбо|мудак|тупой|тупица)|fuck|shit|stupid/i],
+  ['laugh',/ха-?ха|ахах|анекдот|шутк|смешн|юмор|прикол/i],['sad',/грустн|устал|не получается|сложно|надоело/i],['excited',/получилось|ура(?![а-яё])|понял[а]?(?![а-яё])|сдал/i]];
+let cross=0;
+const heardMood=t=>{const m=HEARD_MOODS.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0]==='angry'&&cross++%2?'frowning':m[0],4000)};
 const voiceMood=t=>{const m=VOICE_FACES.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0],3500)};
 const QUIET=/^(?:(?:эй|биму|бимо|бим|бмо|bmo|дима|диму|димо|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо|дима|диму|димо))*[\s,!.?]*$/i;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
@@ -156,12 +160,14 @@ async function startLive(opts){
       if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
-      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
+      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(c.inputTranscription.text);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
       if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(c.outputTranscription.text);hint(L.bot.slice(-160))}
       for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
-        const s=L.outCtx.createBufferSource();s.buffer=ab;s.connect(L.outCtx.destination);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
+        const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;an.connect(L.outCtx.destination);const d=new Float32Array(an.fftSize);
+          window.voiceLevel=()=>{an.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return Math.sqrt(q/d.length)}}
+        s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
       if(c.turnComplete){if(L.me.trim())keep(L.me.trim(),1);if(L.bot.trim())keep(L.bot.trim());S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot='';
         const box=$('#ch');if(box){box.innerHTML=S.chat.map(bubble).join('');box.scrollTop=1e9}}};

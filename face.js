@@ -12,10 +12,12 @@ function paint(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT
 new MutationObserver(m=>{m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1)paint(n);else if(n.nodeType===3&&n.data.includes('[[')&&n.parentNode)paint(n.parentNode)}))}).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- BMO в полный рост: настроение, речь, танец (кадры вырезаны из картинок пользователя) ---------- */
-const POSE={idle:'front',happy:'joy',laugh:'yawn',sad:'sad',shocked:'surprised',think:'thinking',listening:'listening',confused:'confused',angry:'angry',annoyed:'neutral',furious:'furious',frowning:'sad',evil:'smug',mischievous:'wink',excited:'excited'};
+const POSE={idle:'front',happy:'joy',laugh:'yawn',sad:'sad',shocked:'surprised',think:'thinking',listening:'listening',confused:'confused',angry:'angry',annoyed:'annoyed',furious:'furious',frowning:'frowning',evil:'evil',mischievous:'mischievous',excited:'excited'};
 const TALK=['front','grin','excited','grin','neutral','excited','joy','grin'];
 const DANCE=[...Array(12).keys()].map(i=>'walk'+i);
-const SPRITES=[...new Set([...Object.values(POSE),...TALK,...DANCE])];
+/* рты для речи: от закрытого до широко открытого */
+const MOUTHS=[['say_rest'],['say_mbp','say_oo'],['say_eh','say_th'],['say_oh','say_ee'],['say_aa','say_ee']];
+const SPRITES=[...new Set([...Object.values(POSE),...TALK,...DANCE,...MOUTHS.flat(),'side','back'])];
 SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})});
 let face='idle',faceUntil=0,danceUntil=0,lastBeat=-1;
 document.addEventListener('click',e=>{if(e.target.matches('.stage .bm,.banner .bm'))danceUntil=Date.now()+9000});
@@ -24,25 +26,43 @@ const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMO" draggabl
 const isTalking=()=>window.liveTalking||window.speechSynthesis?.speaking||(audio&&!audio.paused&&!audio.ended);
 /* кадры раскадровки идут по часам экрана, между ними мягкое покачивание, поэтому без рывков */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let mouth='say_rest',mouthAt=0,seen='idle',seenAt=0,move={x:0,y:0,r:0,s:1},last=0;
+/* рот следует за громкостью голоса; у озвучки телефоном громкости нет, там слоги идут по кругу */
+function lips(now){
+  if(now-mouthAt<85)return mouth;mouthAt=now;
+  const v=window.liveTalking?window.voiceLevel?.():null;
+  const i=v==null?[1,3,2,4,0,2,3,1][Math.floor(now/110)%8]:v<.015?0:v<.05?1:v<.1?2:v<.17?3:4;
+  return mouth=MOUTHS[i][Math.floor(now/340)%MOUTHS[i].length];
+}
 function animate(now){
   requestAnimationFrame(animate);
   const all=$$('.bm');if(!all.length||document.hidden)return;
   if(faceUntil&&Date.now()>faceUntil){face='idle';faceUntil=0}
   const talking=isTalking(),listening=rec?.state==='recording'||window.liveListening&&!talking;
-  const beat=now/95,frame=Math.floor(beat),angry=['angry','annoyed','furious','evil'].includes(face);
-  all.forEach(img=>{
-    /* танцует всегда: молча кадрами танца, а в разговоре телом, пока меняются рот и настроение */
-    const moody=face!=='idle'&&face!=='think',busy=talking||listening;
-    let n;
-    if(talking)n=moody&&frame%20<8?POSE[face]:TALK[Math.floor(now/130)%TALK.length];
-    else if(listening)n=moody&&frame%30<10?POSE[face]:'listening';
-    else if(face!=='idle'&&face!=='laugh'&&Date.now()>=danceUntil)n=frame%24<14?POSE[face]:DANCE[frame%12];
-    else n=DANCE[frame%12];
-    if(calm)n=talking?n:listening?'listening':POSE[face];
-    const src=`bmoo/${n}.webp`;if(img.getAttribute('src')!==src)img.src=src;
-    const k=busy&&angry?1.6:1,hop=(-Math.abs(Math.sin(beat*Math.PI/3))*3*k).toFixed(2),tilt=(Math.sin(beat*Math.PI/6)*(listening?1.6:3)*k).toFixed(2);
-    img.style.transform=calm?'':`translateY(${hop}%) rotate(${tilt}deg)`;
-  });
+  if(face!==seen){seen=face;seenAt=now}
+  const since=now-seenAt,moody=face!=='idle'&&face!=='think';
+  /* новое настроение сначала видно целиком, потом снова рот; дальше изредка напоминает о себе */
+  const react=moody&&(since<1100||since%4000<600);
+  const dance=Math.floor(now/105)%12,turn=now%26000;
+  let n;
+  if(talking)n=react?POSE[face]:lips(now);
+  else if(listening)n=react?POSE[face]:'listening';
+  else if(face!=='idle'&&face!=='laugh'&&Date.now()>=danceUntil)n=since<1600||since%2600<1500?POSE[face]:DANCE[dance];
+  else if(face==='idle'&&turn<1500&&Date.now()>=danceUntil)n=['front','side','back','side','front'][Math.floor(turn/300)];
+  else n=DANCE[dance];
+  if(calm)n=talking?lips(now):listening?'listening':POSE[face];
+  /* тело движется без рывков: цель меняется вместе с настроением, а BMO плавно к ней подтягивается */
+  const t=now/1000,wave=sec=>Math.sin(t*2*Math.PI/sec),pop=since<320?Math.sin(Math.PI*since/320):0;
+  let x=wave(2.4)*1.2,y=-Math.abs(wave(1.3))*2.6,r=wave(2.4)*2.6,sc=1;
+  if(listening){y=wave(2.8)*.9;r=1.8+wave(3.6)*1.2;x=0}
+  if(face==='sad'||face==='frowning'){y=1.6+wave(3.4)*.7;r=wave(5)*1.2;x=0;sc=.97}
+  else if(face==='angry'||face==='furious'||face==='annoyed'){x=wave(.16)*(since<1400?1.6:.4);r=wave(.5)*1.4}
+  else if(face==='laugh'||face==='excited'||face==='happy'){y=-Math.abs(wave(.8))*5;r=wave(1.2)*4}
+  else if(face==='think'){y=wave(3)*.8;r=-3+wave(4)*1.4;x=0}
+  const jump=face==='shocked'&&since<600?-Math.sin(Math.PI*since/600)*10:0,k=Math.min(1,(now-last)/140);last=now;
+  move.x+=(x-move.x)*k;move.y+=(y-move.y)*k;move.r+=(r-move.r)*k;move.s+=(sc-move.s)*k;
+  const style=calm?'':`translate(${move.x.toFixed(2)}%,${(move.y+jump).toFixed(2)}%) rotate(${move.r.toFixed(2)}deg) scale(${(move.s+pop*.05).toFixed(3)},${(move.s-pop*.03).toFixed(3)})`;
+  all.forEach(img=>{const src=`bmoo/${n}.webp`;if(img.getAttribute('src')!==src)img.src=src;img.style.transform=style});
 }
 requestAnimationFrame(animate);
 
