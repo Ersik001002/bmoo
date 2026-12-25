@@ -118,6 +118,10 @@ const myName=t=>String(t).replace(/^(\s*(?:(?:эй|ну|привет|так)[\s,
    said помнит, как имя прозвучало в первый раз; настоящего Диму в середине фразы не трогаем */
 const keepName=(t,said)=>{const b=String(t).match(/(?<![а-яё])бим[оуа]?(?![а-яё])/i);if(b)said.name=b[0];
   return said.name?String(t).replace(/(?<![а-яё])дим(?:а|у|о|он)(?![а-яё])/gi,said.name):myName(t)};
+/* в живом разговоре настроение BMO угадывается по его же словам */
+const VOICE_FACES=[['laugh',/ха-?ха|хех|лол|ахах|шучу|haha/i],['excited',/молодец|отлично|супер|круто|красав|огонь|great|awesome|well done/i],['sad',/жаль|сочувств|грустн|обидно|sorry/i],
+  ['shocked',/ого(?![а-яё])|ничего себе|офиге|вау|wow/i],['mischievous',/подмиг|секрет|хитр/i],['think',/хм+(?![а-яё])|дай подумать|let me think/i],['happy',/привет|рад[а]? |пожалуйста|hello/i]];
+const voiceMood=t=>{const m=VOICE_FACES.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0],3500)};
 const QUIET=/^(?:(?:эй|биму|бимо|бим|бмо|bmo|дима|диму|димо|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо|дима|диму|димо))*[\s,!.?]*$/i;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
@@ -153,7 +157,7 @@ async function startLive(opts){
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
       if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
-      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;hint(L.bot.slice(-160))}
+      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(c.outputTranscription.text);hint(L.bot.slice(-160))}
       for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;

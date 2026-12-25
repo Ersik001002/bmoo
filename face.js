@@ -31,12 +31,17 @@ function animate(now){
   const talking=isTalking(),listening=rec?.state==='recording'||window.liveListening&&!talking;
   const beat=now/95,frame=Math.floor(beat),angry=['angry','annoyed','furious','evil'].includes(face);
   all.forEach(img=>{
-    const dancing=!calm&&!talking&&!listening&&(face==='laugh'||Date.now()<danceUntil||(face==='idle'&&(img.closest('.banner')||frame%140<36)));
-    const n=dancing?DANCE[frame%12]:listening?'listening':talking?(angry&&frame%20<8?POSE[face]:TALK[Math.floor(now/130)%TALK.length]):POSE[face];
+    /* танцует всегда: молча кадрами танца, а в разговоре телом, пока меняются рот и настроение */
+    const moody=face!=='idle'&&face!=='think',busy=talking||listening;
+    let n;
+    if(talking)n=moody&&frame%20<8?POSE[face]:TALK[Math.floor(now/130)%TALK.length];
+    else if(listening)n=moody&&frame%30<10?POSE[face]:'listening';
+    else if(face!=='idle'&&face!=='laugh'&&Date.now()>=danceUntil)n=frame%24<14?POSE[face]:DANCE[frame%12];
+    else n=DANCE[frame%12];
+    if(calm)n=talking?n:listening?'listening':POSE[face];
     const src=`bmoo/${n}.webp`;if(img.getAttribute('src')!==src)img.src=src;
-    const sway=dancing?`translateY(${(-Math.abs(Math.sin(beat*Math.PI/3))*3).toFixed(2)}%) rotate(${(Math.sin(beat*Math.PI/6)*2.5).toFixed(2)}deg)`
-      :`translateY(${(Math.sin(now/600)*.8).toFixed(2)}%)`;
-    img.style.transform=calm?'':sway;
+    const k=busy&&angry?1.6:1,hop=(-Math.abs(Math.sin(beat*Math.PI/3))*3*k).toFixed(2),tilt=(Math.sin(beat*Math.PI/6)*(listening?1.6:3)*k).toFixed(2);
+    img.style.transform=calm?'':`translateY(${hop}%) rotate(${tilt}deg)`;
   });
 }
 requestAnimationFrame(animate);
