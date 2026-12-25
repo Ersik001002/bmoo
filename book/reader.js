@@ -172,16 +172,17 @@ function measure(){
 }
 const pageOf=i=>{if(!paged())return'';let n=1;for(let k=0;k<i;k++){if(!pages[k])return'';n+=pages[k]}return n};
 function numberContents(){$('#index').querySelectorAll('.list [data-i] em').forEach(e=>{const p=pageOf(+e.parentElement.dataset.i);e.textContent=p?'стр. '+p:''})}
+/* в центре процент, номера страниц в нижних углах: левая страница слева, правая справа */
 function showPage(){
-  const out=$('#pg');
-  if(!B||at<0){out.textContent='';return}
-  if(!paged()){out.textContent=`часть ${at+1} из ${B.order.length}`;return}
+  const folio=(l,r)=>{$('#fl').textContent=l;$('#fr').textContent=r};
+  if(!B||at<0){$('#pg').textContent='';folio('','');return}
+  $('#pg').textContent=Math.min(100,Math.round((at+current()/count())/B.order.length*100))+'%';
+  if(!paged())return folio('','');
   const per=B.order[at].pdf?1:cols();
   if(!B.order[at].pdf)pages[at]=count()*per;
-  const ready=B.order.every((_,i)=>pages[i]),sum=l=>l.reduce((n,x)=>n+x,0);
-  if(!ready){out.textContent='';return}
-  const first=sum(pages.slice(0,at))+current()*per+1;
-  out.innerHTML=`<b>${per===2?first+'–'+(first+1):first}</b> <small>из ${sum(pages)}</small>`;
+  if(!B.order.slice(0,at).every((_,i)=>pages[i]))return folio('','');
+  const first=pageOf(at)+current()*per;
+  if(per===2)folio(first,first+1);else if(first%2)folio('',first);else folio(first,'');
 }
 function pageInfo(){
   if(B&&paged())measure();

@@ -172,8 +172,12 @@ body:not(.paged) .pdfpage{height:auto;margin-bottom:10px}
 #index.site #iclose{border-radius:999px;border-color:var(--line);background:#1a1a1f;color:#fff;font-family:Manrope,system-ui,sans-serif}
 #index.site .sub{color:var(--mute);text-align:left}
 #index.site button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
-
-/* номер страницы внизу, книжным шрифтом */
-#turn #pg{opacity:1;font-family:Constantia,'Palatino Linotype',Georgia,serif;color:var(--mute)}
-#pg b{font-weight:400;font-size:1.25rem;color:var(--ink)}#pg small{font-size:.8rem;opacity:.75}
 .list em{font-style:normal;color:var(--gold);min-width:4.6em;text-align:right;font-size:.86rem;font-family:Constantia,'Palatino Linotype',Georgia,serif}
+
+/* нижнее поле страницы: тем же шрифтом, что и книга */
+#turn{position:relative;justify-content:center;gap:4px}
+#turn button{flex:0 0 52px}
+#turn #pg{flex:0 0 4.5em;font:inherit;font-size:.82rem;color:var(--mute);opacity:.8}
+.folio{position:absolute;top:50%;transform:translateY(-50%);font:inherit;font-size:.95rem;font-variant-numeric:oldstyle-nums;letter-spacing:.06em;color:var(--gold);pointer-events:none}
+#fl{left:22px}#fr{right:22px}
+@media(orientation:landscape) and (min-width:600px){body.paged #turn{width:min(1240px,100%)}}
