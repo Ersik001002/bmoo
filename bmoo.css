@@ -223,4 +223,22 @@ button.quiet[hidden]{display:none}
 #livepill{width:auto;min-width:190px;gap:14px;border-radius:999px;padding:8px 8px 8px 20px;justify-content:space-between}
 #livepill span{max-height:none;white-space:nowrap}
 #livepill .ls{width:40px;height:40px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;color:#ff7d8f;background:none;border:2px solid #ff7d8f}
-
+/* лицо BMO в живом разговоре */
+#bmolive{position:fixed;inset:0;z-index:1000;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));background:#5db8a2;color:#07100d;display:flex}
+#bmolive .lscreen{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#ccfdde;border:4px solid #07100d;border-radius:34px}
+#bmolive canvas{flex:none;display:block;width:min(96%,92vh,860px);aspect-ratio:1/.721;height:auto}
+#bmolive .lhint{position:absolute;left:0;right:0;bottom:calc(128px + env(safe-area-inset-bottom));margin:0;text-align:center;font-weight:600;font-size:1.05rem;opacity:.65;pointer-events:none}
+#bmolive .lbar{display:contents}
+#bmolive button{position:absolute;min-height:0;padding:0;border:0;display:grid;place-items:center;cursor:pointer;border-radius:50%;box-shadow:none}
+#bmolive .lstop{left:50%;transform:translateX(-50%);bottom:calc(38px + env(safe-area-inset-bottom));width:72px;height:72px;background:#ef2f74;color:#fff}
+#bmolive .lstop .ic{width:30px;height:30px;fill:currentColor}
+#bmolive .lmin{top:calc(24px + env(safe-area-inset-top));right:24px;width:44px;height:44px;background:rgba(7,16,13,.08);color:#07100d}
+#bmolive .lmin svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#bmolive button:focus-visible{outline:3px solid #07100d;outline-offset:3px}
+#bmolive.mini{inset:auto 12px calc(76px + env(safe-area-inset-bottom)) auto;flex-direction:column;align-items:center;gap:6px;padding:8px;border:3px solid #07100d;border-radius:20px}
+#bmolive.mini .lscreen{flex:none;width:132px;height:96px;border-width:3px;border-radius:12px;cursor:pointer}
+#bmolive.mini canvas{width:132px}
+#bmolive.mini .lhint,#bmolive.mini .lmin{display:none}
+#bmolive.mini .lstop{position:static;transform:none;width:38px;height:38px}
+#bmolive.mini .lstop .ic{width:18px;height:18px}
+body.talking #livepill{display:none}
