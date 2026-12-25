@@ -11,77 +11,17 @@ function paint(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT
   list.forEach(t=>{if(t.parentElement?.closest('textarea,script,.pre,.msg.me,.msg>div'))return;const s=document.createElement('span');s.innerHTML=esc(t.data).replace(/\[\[(\w+)\]\]/g,(m,n)=>P[n]?ic(n):m);t.replaceWith(...s.childNodes)})}
 new MutationObserver(m=>{m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1)paint(n);else if(n.nodeType===3&&n.data.includes('[[')&&n.parentNode)paint(n.parentNode)}))}).observe(document.body,{childList:true,subtree:true});
 
-/* ---------- BMO в полный рост: настроение, речь, танец (кадры вырезаны из картинок пользователя) ---------- */
-const POSE={idle:'front',happy:'joy',laugh:'yawn',sad:'sad',shocked:'surprised',think:'thinking',listening:'front',confused:'confused',angry:'angry',annoyed:'annoyed',furious:'furious',frowning:'frowning',evil:'evil',mischievous:'mischievous',excited:'excited'};
-const TALK=['front'];
+/* ---------- BMO в полный рост: всегда танцует (кадры вырезаны из картинок пользователя); эмоции живут на лице в живом разговоре ---------- */
 const DANCE=[...Array(12).keys()].map(i=>'walk'+i);
-/* рты для речи: от закрытого до широко открытого */
-const MOUTHS=[['say_rest'],['say_mbp','say_oo'],['say_eh','say_th'],['say_oh','say_ee'],['say_aa','say_ee']];
-const LIVELY=['front','joy','mischievous','wink','grin','evil','excited','surprised','smug','annoyed','yawn','thinking','neutral','frowning','angry','confused','mad','sad','furious','rage'];
-const EARS=['front','smug','front','joy'];
-const CHAT=['joy','grin','wink','excited','smug'];
-const SPRITES=[...new Set([...Object.values(POSE),...LIVELY,...TALK,...DANCE,...MOUTHS.flat(),'side','back'])];
-addEventListener('load',()=>setTimeout(()=>SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})}),1200));
-let face='idle',faceUntil=0,danceUntil=0,lastBeat=-1;
-document.addEventListener('click',e=>{if(e.target.matches('.stage .bm,.banner .bm'))danceUntil=Date.now()+9000});
-window.faceMood=(m,ms=7000)=>{face=POSE[m]?m:'idle';faceUntil=Date.now()+ms};
-const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMO" draggable="false">`;
-const isTalking=()=>window.liveTalking||window.speechSynthesis?.speaking||(audio&&!audio.paused&&!audio.ended);
-/* кадры раскадровки идут по часам экрана, между ними мягкое покачивание, поэтому без рывков */
+addEventListener('load',()=>setTimeout(()=>DANCE.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})}),1200));
+window.faceMood=()=>{}; /* настроение подхватывает livefaces.js */
+const faceSvg=()=>`<img class="face bm" src="bmoo/walk0.webp" alt="BMO" draggable="false">`;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* смена выражения: прежний кадр тает поверх нового, поэтому картинка не «прыгает» */
-function swap(img,src,ms){
-  const box=img.parentNode,w=img.offsetWidth,h=img.offsetHeight;
-  if(ms&&w&&!img._ghost){
-    const g=img.cloneNode(),cs=getComputedStyle(img);g.className='bm-ghost';g.removeAttribute('alt');
-    g.style.cssText=`position:absolute;left:${img.offsetLeft}px;top:${img.offsetTop}px;width:${w}px;height:${h}px;margin:0;object-fit:${cs.objectFit};object-position:${cs.objectPosition};transform-origin:${cs.transformOrigin};transform:${img.style.transform};filter:${cs.filter};pointer-events:none;transition:opacity ${ms}ms ease-in-out`;
-    box.append(g);img._ghost=g;g.getBoundingClientRect();g.style.opacity='0';
-    setTimeout(()=>{g.remove();img._ghost=null},ms+30);
-  }
-  img.src=src;
-}
-let mouth='say_rest',mouthAt=0,seen='idle',seenAt=0,move={x:0,y:0,r:0,s:1},last=0;
-/* рот следует за громкостью голоса; у озвучки телефоном громкости нет, там слоги идут по кругу */
-function lips(now){
-  if(now-mouthAt<110)return mouth;mouthAt=now;
-  const v=window.liveTalking?window.voiceLevel?.():null;
-  const i=v==null?[1,3,2,4,0,2,3,1][Math.floor(now/110)%8]:v<.015?0:v<.05?1:v<.1?2:v<.17?3:4;
-  return mouth=MOUTHS[i][Math.floor(now/340)%MOUTHS[i].length];
-}
 function animate(now){
   requestAnimationFrame(animate);
-  const all=$$('.bm');if(!all.length||document.hidden)return;
-  if(faceUntil&&Date.now()>faceUntil){face='idle';faceUntil=0}
-  const talking=isTalking(),listening=rec?.state==='recording'||window.liveListening&&!talking;
-  if(face!==seen){seen=face;seenAt=now}
-  const since=now-seenAt,moody=face!=='idle'&&face!=='think';
-  /* новое настроение сначала видно целиком, потом снова рот; дальше изредка напоминает о себе */
-  const react=moody&&(since<2600||since%7000<1800);
-  const dance=Math.floor(now/170)%12,step=Math.floor(now/4200);
-  let n;
-  if(talking){
-    /* рот двигается, и каждые пару секунд на миг видно выражение: по настроению или по очереди */
-    n=react||now%5200<1300?(moody?POSE[face]:CHAT[Math.floor(now/5200)%CHAT.length]):lips(now);
-  }
-  else if(listening)n=react?POSE[face]:EARS[step%EARS.length];
-  else if(moody)n=POSE[face];
-  else if(Date.now()<danceUntil)n=DANCE[dance];
-  else{
-    /* в покое по очереди: все выражения с твоих листов, между ними танец и поворот кругом */
-    const k=step%(LIVELY.length+2);
-    n=k<LIVELY.length?LIVELY[k]:k===LIVELY.length?DANCE[dance]:['front','side','back','side'][Math.floor(now/1050)%4];
-  }
-  if(calm)n=talking?lips(now):POSE[face];
-  /* тело движется без рывков: цель меняется вместе с настроением, а BMO плавно к ней подтягивается */
-  /* BMO стоит ровно: только тихое дыхание и подскок от смеха или удивления, без качания в стороны */
-  const t=now/1000,wave=sec=>Math.sin(t*2*Math.PI/sec);
-  let x=0,y=-Math.abs(wave(4.2))*.7,r=0,sc=1;
-  if(face==='laugh'||face==='excited')y=-Math.abs(wave(1.1))*2.4;
-  const jump=face==='shocked'&&since<900?-Math.sin(Math.PI*since/900)*5:0,pop=0,k=1-Math.exp(-Math.min(100,now-last)/420);last=now;
-  move.x+=(x-move.x)*k;move.y+=(y-move.y)*k;move.r+=(r-move.r)*k;move.s+=(sc-move.s)*k;
-  const style=calm?'':`translate(${move.x.toFixed(2)}%,${(move.y+jump).toFixed(2)}%) rotate(${move.r.toFixed(2)}deg) scale(${(move.s+pop*.05).toFixed(3)},${(move.s-pop*.03).toFixed(3)})`;
-  all.forEach(img=>{const src=`bmoo/${n}.webp`;const was=img.getAttribute('src')||'';
-    if(was!==src)swap(img,src,calm||/say_/.test(src)&&/say_/.test(was)?0:/walk/.test(src)&&/walk/.test(was)?0:/say_|walk/.test(src+was)?220:620);img.style.transform=style});
+  if(document.hidden)return;
+  const src=`bmoo/${DANCE[calm?0:Math.floor(now/170)%DANCE.length]}.webp`;
+  $$('.bm').forEach(img=>{if(img.getAttribute('src')!==src)img.src=src});
 }
 requestAnimationFrame(animate);
 
