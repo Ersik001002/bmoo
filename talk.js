@@ -80,4 +80,8 @@ V.stats=()=>{const v=statsBase();return{
 
 const bubbleBase=bubble;
 bubble=m=>m.me?bubbleBase(m):bubbleBase(m).replace(/<\/div>$/,`<button type="button" class="small mt" data-keep="${esc(m.text)}">В мою папку</button></div>`);
+
+/* вход в книгу-читалку из меню */
+GROUPS[1][1].splice(1,0,['book','book','Книга']);
+V.book=()=>({html:`<h1>Книга</h1><p class="mt">Грамматика с нуля до C2, тексты и задания. Внутри можно выбрать тему (тёмная, светлая, читательская) и способ листания: кнопка с тремя точками в углу.</p><div class="row mt"><a class="go big" href="book/">Открыть книгу</a></div>`});
 })();

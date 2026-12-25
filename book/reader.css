@@ -1,0 +1,108 @@
+/* три темы: тёмная как в книге, светлая и читательская (тёплая бумага) */
+:root{--bg:#101e38;--ink:#e6ecf8;--strong:#fff;--mute:#b0c0de;--gold:#d9bd7c;--line:#d9bd7c55;--card:#ffffff0c;--ok:#8fe0ae;--no:#ffa9a0;--size:17px;color-scheme:dark}
+:root[data-t=light]{--bg:#eef2f8;--ink:#1c2a45;--strong:#0d1a34;--mute:#4c5c7d;--gold:#80601a;--line:#80601a55;--card:#ffffffb0;--ok:#146c3a;--no:#a62b1f;color-scheme:light}
+:root[data-t=read]{--bg:#f1e6cf;--ink:#3b3022;--strong:#261d11;--mute:#6b5b41;--gold:#7d4f14;--line:#7d4f1455;--card:#fbf3e0;--ok:#2f6a2c;--no:#9b3420;color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:var(--size)}
+body{background:var(--bg);color:var(--ink);font:1rem/1.65 'Palatino Linotype','Book Antiqua',Palatino,Constantia,Georgia,'Noto Serif',serif;overflow-wrap:anywhere}
+button,select,.hb,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-height:40px;text-decoration:none}
+button{cursor:pointer}button:hover{border-color:var(--gold)}
+select option{background:var(--bg)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+main{max-width:720px;margin:0 auto;padding:0 18px 60px}
+h1,h2,h3{font-weight:400;line-height:1.2;text-align:center;font-family:Constantia,'Palatino Linotype',Georgia,serif}
+h1{font-size:2rem;color:var(--strong);margin:14px 0 6px}
+h2{font-size:1.5rem;color:var(--strong);margin:30px 0 8px}
+h3{font-size:1.2rem;color:var(--gold);display:flex;align-items:center;gap:12px;margin:30px 0 12px}
+h3::before,h3::after{content:'';flex:1;min-width:14px;height:1px;background:var(--line)}
+p{margin:8px 0}
+.kicker{color:var(--gold);text-align:center;font-size:.9rem;margin-top:12px}
+.sub{color:var(--mute);text-align:center}
+.what{font:italic 1.3rem/1.45 Constantia,Georgia,serif;text-align:center;color:var(--strong)}
+/* картины: рваный край и арки */
+.torn{display:block;margin:0 -18px;width:calc(100% + 36px);height:min(62vh,440px);object-fit:cover;clip-path:polygon(0 0,100% 0,100% 97%,95% 100%,90% 96%,84% 99%,78% 96%,72% 100%,66% 97%,59% 99%,52% 96%,46% 100%,39% 97%,33% 99%,26% 96%,20% 100%,13% 97%,7% 99%,0 96%)}
+.torn.whole{object-fit:contain;height:auto;max-height:70vh}
+.arches{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px;align-items:end;margin:28px 0 0}
+.arches span{height:150px;border:1px solid var(--gold);padding:4px;border-radius:999px 999px 6px 6px}
+.arches span:nth-child(2){height:185px}
+.arches img{width:100%;height:100%;object-fit:cover;border-radius:999px 999px 4px 4px;display:block}
+.cap{font-size:.75rem;color:var(--mute);text-align:right}
+.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.f{border:1px solid var(--line);background:var(--card);border-radius:22px 22px 6px 6px;padding:10px 14px;text-align:center;font-weight:700}
+.story{font-size:1.1rem;line-height:1.75}
+.story::first-letter{float:left;font-size:3.2rem;line-height:.95;color:var(--gold);padding:2px 8px 0 0}
+.soft{color:var(--mute);font-style:italic;text-align:center}
+.ex{border-left:3px solid var(--gold);padding:2px 0 2px 14px;margin:12px 0}
+.ex b{display:block;color:var(--strong)}.ex span{color:var(--mute);display:block}
+.ex button{min-height:30px;padding:2px 10px;font-size:.8rem;margin-top:4px}
+.w{font-size:.88rem;color:var(--mute)}.w em{font-style:normal;color:var(--gold)}
+/* задания */
+.q{margin:14px 0;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:14px}
+.q p{margin:0 0 8px}.q small{display:block;color:var(--mute)}
+.q .row{display:flex;gap:8px}.q input{flex:1;min-width:0;background:var(--bg)}
+.q .res{margin-top:6px;font-weight:700}.q.ok{border-color:var(--ok)}.q.ok .res{color:var(--ok)}.q.no{border-color:var(--no)}.q.no .res{color:var(--no)}
+.score{text-align:center;color:var(--gold);margin:10px 0}
+/* чтение: перевод под строкой на телефоне, рядом на широком экране */
+.pair{padding:10px 0;border-bottom:1px solid var(--line)}
+.pair p{margin:0}.pair p+p{color:var(--mute);margin-top:4px}
+@media(min-width:700px){.pair{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}.pair p+p{margin-top:0}}
+.gloss{columns:2 150px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;margin:14px 0;font-size:.92rem}
+.gloss div{break-inside:avoid;margin-bottom:4px}.gloss b{color:var(--gold)}
+.hide-ru .pair p+p{visibility:hidden}
+/* содержание */
+.list button{display:flex;gap:12px;width:100%;text-align:left;align-items:baseline;margin:6px 0;padding:10px 14px}
+.list b{color:var(--gold);min-width:2.2em;font-weight:400}.list span{flex:1}.list i{font-style:normal;color:var(--mute);font-size:.82rem}
+.list button.done{border-color:var(--ok)}
+.nav{display:flex;gap:10px;margin-top:34px}.nav button{flex:1}
+#find{width:100%;margin-top:12px}
+.tools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+@media(max-width:520px){h1{font-size:1.7rem}.arches span{height:110px}.arches span:nth-child(2){height:140px}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+/* увеличение картинок */
+main img{cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:20;background:#05090fee;display:flex;flex-direction:column}#zoom[hidden],#turn[hidden]{display:none}
+.zbar{display:flex;gap:8px;justify-content:flex-end;padding:10px}.zbar button{color:#fff;background:#ffffff1f;min-width:48px}
+.zbox{flex:1;overflow:auto;text-align:center}.zbox img{width:100%;max-width:none;height:auto}
+/* листание страницами: текст разложен в колонки по ширине экрана */
+body.paged{overflow:hidden;height:100dvh;display:flex;flex-direction:column}
+body.paged main{flex:1;min-height:0;width:min(720px,100%);margin:0 auto;padding:6px 18px;columns:1;column-gap:36px;column-fill:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x pinch-zoom}
+body.paged main::-webkit-scrollbar{display:none}
+body.paged main>*{direction:ltr}
+body.paged.rtl main{direction:rtl}
+body.paged main .torn{margin:0;width:100%;height:auto;max-height:46vh;break-inside:avoid}
+body.paged .q,body.paged .ex,body.paged .pair,body.paged .arches,body.paged .f,body.paged h3{break-inside:avoid}
+body.paged h3{break-after:avoid}
+#turn{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);width:min(720px,100%);margin:0 auto}
+#turn button{flex:1;font-size:14px}#pg{color:var(--mute);font-size:13px;min-width:3.6em;text-align:center}
+body.paged.rtl #turn{flex-direction:row-reverse}
+
+/* настоящая книга: корешок слева и переворачивающийся лист */
+body.book main{overflow:hidden;touch-action:pan-y pinch-zoom;background:linear-gradient(90deg,#0004,#0000 26px)}
+.leaf{position:fixed;z-index:8;margin:0!important;pointer-events:none;background:var(--bg);transform-origin:left center;backface-visibility:hidden;box-shadow:6px 0 24px #0007;overflow:hidden!important}
+.leaf::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0005,#fff1 45%,#0003)}
+body:not(.book) #snd{display:none}
+
+/* настройки спрятаны в углу и не отвлекают от чтения */
+#more{position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;background:var(--bg);opacity:.55;font-size:22px;line-height:1}
+#more:hover,#more:focus-visible,#more[aria-expanded=true]{opacity:1}
+#menu{position:fixed;right:10px;bottom:calc(58px + env(safe-area-inset-bottom));z-index:12;width:min(270px,calc(100vw - 20px));max-height:calc(100dvh - 80px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #0008;font-size:14px}
+#menu[hidden]{display:none}#menu button,#menu select,#menu .hb{font-size:14px;width:100%;text-align:center}
+#menu label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}#menu .row{display:flex;gap:8px}
+main{padding-top:10px}
+#turn{border-top:0;padding:4px 62px calc(6px + env(safe-area-inset-bottom))}
+#turn button{flex:0 0 64px;border:0;background:none;color:var(--mute);font-size:24px;opacity:.6}#turn #pg{flex:1;opacity:.7}
+body:not(.paged) main{padding-bottom:80px}
+#menu details{color:var(--mute);font-size:13px}#menu summary{cursor:pointer;color:var(--ink);padding:6px 0}#menu details p{margin:6px 0;line-height:1.45}
+body.book main.leaf{background:var(--bg);touch-action:auto}
+
+/* телефон повёрнут: разворот из двух страниц */
+@media(orientation:landscape) and (min-width:600px){
+  body.paged main{columns:2;column-gap:36px;width:min(1240px,100%)}
+  body.paged main .torn{max-height:62vh}
+  body.book main{background:linear-gradient(90deg,#0000 calc(50% - 30px),#0005 50%,#0000 calc(50% + 30px))}
+  body.paged .arches span{height:110px}body.paged .arches span:nth-child(2){height:135px}
+  .padcol{break-before:column;height:1px}
+  body.paged #turn{padding-top:0;padding-bottom:2px}#turn button{min-height:30px}
+  body:not(.paged) main{max-width:860px}
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Английский шаг за шагом</title>
+<link rel="stylesheet" href="reader.css">
+</head>
+<body>
+<button type="button" id="more" aria-label="Настройки книги" aria-expanded="false" aria-controls="menu">⋯</button>
+<div id="menu" hidden role="dialog" aria-label="Настройки книги">
+  <button type="button" id="toc">Содержание</button>
+  <label>Как листать
+  <select id="flow">
+    <option value="book">Как настоящая книга</option>
+    <option value="down">Сверху вниз</option>
+    <option value="ltr">Слева направо</option>
+    <option value="rtl">Справа налево</option>
+  </select></label>
+  <label>Тема
+  <select id="theme">
+    <option value="dark">Тёмная</option>
+    <option value="light">Светлая</option>
+    <option value="read">Читательская</option>
+  </select></label>
+  <div class="row"><button type="button" id="minus" aria-label="Мельче">А−</button><button type="button" id="plus" aria-label="Крупнее">А+</button></div>
+  <button type="button" id="snd" aria-pressed="true">Звук: да</button>
+  <button type="button" id="focus">Фокус: на весь экран</button>
+  <details><summary>Как заглушить уведомления</summary>
+    <p>Сайт не может выключить уведомления других приложений, это разрешено только телефону.</p>
+    <p>Android: Настройки → «Не беспокоить» (или «Режим фокусировки»). В исключениях оставь только звонки, вибрацию выключи.</p>
+    <p>iPhone: Настройки → «Фокусирование» → создай «Учёба», разреши только звонки. Там же можно включать режим по расписанию.</p>
+  </details>
+  <a href="../#home" class="hb">К приложению</a>
+</div>
+<main id="m">Открываю книгу…</main>
+<div id="turn" hidden><button type="button" id="back" aria-label="Назад по странице">‹</button><span id="pg"></span><button type="button" id="fwd" aria-label="Вперёд по странице">›</button></div>
+<div id="zoom" hidden><div class="zbar"><button type="button" id="zout">−</button><button type="button" id="zin">+</button><button type="button" id="zx">Закрыть</button></div><div class="zbox"><img id="zimg" alt=""></div></div>
+<script src="reader.js"></script>
+</body>
+</html>
