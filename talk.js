@@ -77,7 +77,7 @@ dock.onclick=e=>{
   talk();
 };
 dock.title='Поговорить с BMO';dock.setAttribute('aria-label','Поговорить с BMO');
-const label=dock.querySelector('.dlabel');if(label)label.textContent='Говорить';
+
 
 /* разбор учёбы на странице «Прогресс» */
 const statsBase=V.stats;

@@ -242,4 +242,5 @@ button.quiet[hidden]{display:none}
 #bmolive.mini .lstop{position:static;transform:none;width:38px;height:38px}
 #bmolive.mini .lstop .ic{width:18px;height:18px}
 body.talking #livepill{display:none}
-.asktitle{text-align:center;margin:12vh 0 28px}
+#dock{width:auto;height:auto;min-height:48px;padding:13px 18px;border-radius:999px;background:var(--lime,#d1fe17);border-color:var(--lime,#d1fe17)}#dock .dlabel{color:#0d0a18;font-size:14px;line-height:18px;white-space:nowrap}
+body.talking #dock{display:none}

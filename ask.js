@@ -57,7 +57,7 @@ function open(){
 window.askContext=context;window.askOpen=open;
 const dock=$('#dock');
 dock.title='Спросить BMO';dock.setAttribute('aria-label','Спросить BMO');
-dock.insertAdjacentHTML('beforeend','<span class="dlabel">Спросить</span>');
+dock.insertAdjacentHTML('beforeend','<span class="dlabel">Спросить BMO</span>');
 dock.onclick=()=>box&&!box.hidden?close():here()==='chat'?null:open();
 addEventListener('hashchange',close);
 })();
