@@ -124,7 +124,6 @@ body.paged main.oncover{columns:auto 1}
 body.paged main .torn{height:42vh;max-height:none}body.paged main .torn.whole{height:54vh}
 #index{position:fixed;inset:0;z-index:16;background:var(--bg);overflow:auto;padding:12px 18px 40px}#index[hidden]{display:none}#index .inner{max-width:720px;margin:0 auto}
 @media(orientation:landscape) and (min-width:600px){body.paged main .torn{height:56vh}body.paged main .torn.whole{height:66vh}.cover img{height:56%}#bar{width:min(1240px,100%);padding-top:2px;padding-bottom:2px}}
-.ownrow{display:flex;gap:8px;align-items:center}.ownrow button[data-del]{width:auto;flex:none;font-size:.8rem}.list .ownrow button[data-open]{flex:1;min-width:0}
 main table{border-collapse:collapse;max-width:100%;margin:10px 0}main td,main th{border:1px solid var(--line);padding:4px 8px}main ul,main ol{padding-left:1.4em}main pre{white-space:pre-wrap}body.paged main img{max-width:100%;max-height:60vh}
 .levels button{min-height:34px;padding:2px 14px}.levels button.on{border-color:var(--gold);color:var(--gold)}.list button[hidden]{display:none}
 
@@ -140,3 +139,36 @@ main table{border-collapse:collapse;max-width:100%;margin:10px 0}main td,main th
 body.paged main .pdfpage img{max-height:100%}
 body:not(.paged) .pdfpage{height:auto;margin-bottom:10px}
 .pdftext{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;margin:0}
+
+/* полка: книги выглядят обложками, в цветах и шрифте самой книги */
+.shelf{font-family:Constantia,'Palatino Linotype',Georgia,serif}.shelf h2{margin:44px 0 26px}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:26px 20px;align-items:start}
+.bk{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.bk>button{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:0;margin:0;border:0;background:none;text-align:center;font:inherit;color:var(--ink)}
+.face{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/3;box-sizing:border-box;border:1px solid var(--line);border-radius:999px 999px 6px 6px;padding:6px;overflow:hidden;background:var(--card)}
+.face img{width:100%;height:100%;object-fit:cover;border-radius:999px 999px 3px 3px}
+.face.plain{font-size:1.05rem;line-height:1.3;color:var(--gold);padding:34px 10px 10px;text-align:center;overflow-wrap:anywhere}.face.add{border-style:dashed;font-size:2.2rem;color:var(--mute)}
+.bk .name{line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bk i{font-style:normal;font-size:.8rem;color:var(--mute)}
+.bk .del{width:auto;min-height:28px;padding:0 8px;border:0;background:none;color:var(--mute);font-size:.78rem;text-decoration:underline}
+.shelf .sub{margin-top:30px;font-size:.85rem}
+.face.own,.face.own img{border-radius:6px}
+
+/* раздел с выбором книги выглядит как весь сайт BMO, а сама книга остаётся книгой */
+#index.site{--lime:#d1fe17;--ink:#f2f2f5;--strong:#fff;--mute:#9a9aa6;--line:#26262d;color:var(--ink);font-family:Manrope,system-ui,sans-serif;
+  background:radial-gradient(900px 420px at 85% -10%,#1d4d3f55,transparent 70%),radial-gradient(700px 400px at 10% 0,#3b2a8c33,transparent 70%),#050506}
+#index.site .shelf{font-family:inherit}
+#index.site h2{font-family:Unbounded,Manrope,sans-serif;font-weight:900;text-transform:uppercase;text-align:left;font-size:1.35rem;margin:28px 0 20px}
+#index.site .books{gap:14px;align-items:stretch}
+#index.site .bk{justify-content:flex-start;padding:10px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(160deg,#17171c,#0e0e11)}
+#index.site .bk>button{color:var(--ink)}
+#index.site .face,#index.site .face img{border-radius:14px}
+#index.site .face{border-color:var(--line);padding:0;background:#1a1a1f}
+#index.site .face.plain{padding:12px;color:var(--lime);font-family:Unbounded,Manrope,sans-serif;font-weight:700;font-size:.95rem}
+#index.site .face.add{border-style:dashed;color:var(--lime)}
+#index.site .bk .name{font-weight:700;font-size:.95rem}
+#index.site .bk i{color:var(--mute)}
+#index.site .bk .del{color:var(--mute);background:none;border:0}
+#index.site #iclose{border-radius:999px;border-color:var(--line);background:#1a1a1f;color:#fff;font-family:Manrope,system-ui,sans-serif}
+#index.site .sub{color:var(--mute);text-align:left}
+#index.site button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}

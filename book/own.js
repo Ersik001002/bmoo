@@ -96,6 +96,21 @@ async function pdfParts(book){
   await draw(0);
   return order;
 }
+/* обложка своей книги: первая страница PDF или первая картинка из файла, иначе название */
+async function coverOf(book){
+  if(book.kind!=='pdf'){const t=document.createElement('template');t.innerHTML=book.parts.map(p=>p.html).join('');return t.content.querySelector('img')?.getAttribute('src')||''}
+  if(!pdfLib){pdfLib=await import('./pdf/pdf.min.js');pdfLib.GlobalWorkerOptions.workerSrc='pdf/pdf.worker.min.js'}
+  const doc=await pdfLib.getDocument({data:await book.blob.arrayBuffer()}).promise,page=await doc.getPage(1),view=page.getViewport({scale:300/page.getViewport({scale:1}).width}),canvas=document.createElement('canvas');
+  canvas.width=view.width;canvas.height=view.height;await page.render({canvas,viewport:view,background:'#fff'}).promise;doc.loadingTask.destroy();
+  return canvas.toDataURL('image/jpeg',.82);
+}
+async function showCovers(list,box){
+  for(const book of list){
+    if(book.cover===undefined){try{book.cover=await coverOf(book);await ask('readwrite',s=>s.put(book))}catch(e){continue}}
+    const face=box.querySelector(`[data-open="${book.id}"] .face`);
+    if(face&&book.cover){const img=document.createElement('img');img.src=book.cover;img.alt='';face.className='face own';face.replaceChildren(img)}
+  }
+}
 async function openOwn(book){
   $('#index').hidden=true;endFlip();
   let parts=book.parts;
@@ -108,21 +123,26 @@ function openMain(){
   $('#index').hidden=true;endFlip();store('bookOpen',null);if(!MAIN)return;
   B=MAIN;MAIN=null;posKey='bookPos';const pos=load(posKey,null);render(pos?pos.i:-1,pos?pos.p:0);
 }
-async function myBooks(){
-  menu(false);const box=$('#index');box.hidden=false;box.scrollTop=0;
+async function myBooks(start){
+  menu(false);const box=$('#index');box.hidden=false;box.classList.add('site');box.scrollTop=0;
   let list=[];try{list=await ask('readonly',s=>s.getAll())}catch(e){}
-  box.innerHTML=`<div class="inner"><div class="tools"><button type="button" id="iclose">Вернуться к книге</button></div><h2>Мои книги</h2>
-    <p class="sub">PDF, Word (.docx), HTML или текст. Файлы хранятся только на этом устройстве.</p>
-    <div class="tools"><button type="button" id="ownadd">Добавить файл</button><input type="file" id="ownfile" hidden accept=".pdf,.docx,.doc,.html,.htm,.txt,.md"></div>
-    <div class="list"><button type="button" id="ownmain"><span>Английский шаг за шагом</span><i>учебник</i></button>
-    ${list.map(x=>`<div class="ownrow"><button type="button" data-open="${x.id}"><span>${esc(x.name)}</span><i>${x.kind==='pdf'?'PDF':'книга'}</i></button><button type="button" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">Удалить</button></div>`).join('')}</div></div>`;
-  $('#iclose').onclick=()=>{box.hidden=true};$('#ownmain').onclick=openMain;
+  const last=load('bookOpen',null);
+  const note=(on,what)=>on?'читал(а) недавно':what,art=MAIN?MAIN.order[0].art.f:B.own?'':B.order[0].art.f;
+  box.innerHTML=`<div class="inner shelf">${start===true?'':'<div class="tools"><button type="button" id="iclose">Вернуться к книге</button></div>'}<h2>Выбери книгу</h2>
+    <div class="books">
+      <div class="bk"><button type="button" id="ownmain"><span class="face">${art?`<img src="img/${art}" alt="">`:''}</span><span class="name">Английский шаг за шагом</span><i>${note(!last,'учебник')}</i></button></div>
+      ${list.map(x=>`<div class="bk"><button type="button" data-open="${x.id}"><span class="face plain" aria-hidden="true">${esc(x.name)}</span><span class="name">${esc(x.name)}</span><i>${note(x.id===last,x.kind==='pdf'?'PDF':'своя книга')}</i></button><button type="button" class="del" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">удалить</button></div>`).join('')}
+      <div class="bk"><button type="button" id="ownadd"><span class="face add" aria-hidden="true">+</span><span class="name">Добавить книгу</span><i>PDF, Word, HTML, текст</i></button></div>
+    </div><input type="file" id="ownfile" hidden accept=".pdf,.docx,.doc,.html,.htm,.txt,.md">
+    <p class="sub">Свои книги хранятся только на этом устройстве.</p></div>`;
+  showCovers(list,box);
+  if($('#iclose'))$('#iclose').onclick=()=>{box.hidden=true};$('#ownmain').onclick=openMain;
   $('#ownadd').onclick=()=>$('#ownfile').click();$('#ownfile').onchange=e=>{if(e.target.files[0])addBook(e.target.files[0])};
   box.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openOwn(list.find(k=>k.id===x.dataset.open)));
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Удалить эту книгу с устройства?'))return;
     await ask('readwrite',s=>s.delete(b.dataset.del));if(load('bookOpen',null)===b.dataset.del)openMain();myBooks()});
 }
 $('#own').onclick=myBooks;
-/* открыли читалку снова: возвращаем ту книгу, которую читали */
-window.afterBook=async()=>{const id=load('bookOpen',null);if(!id)return;try{const x=await ask('readonly',s=>s.get(id));if(x)await openOwn(x)}catch(e){}};
+/* при каждом открытии человек сам выбирает, что читать, даже если книга одна */
+window.afterBook=()=>myBooks(true);
 if(B)window.afterBook();

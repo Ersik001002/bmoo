@@ -172,7 +172,7 @@ function render(i,page=0){
 }
 
 /* содержание открывается только из настроек, поверх книги */
-function contents(){
+function contents(){$('#index').classList.remove('site');
   menu(false);const box=$('#index');box.hidden=false;box.scrollTop=0;
   box.innerHTML=`<div class="inner"><div class="tools"><button type="button" id="iclose">Вернуться к книге</button></div>
     <input id="find" type="search" placeholder="Найти тему или текст" aria-label="Найти тему или текст">

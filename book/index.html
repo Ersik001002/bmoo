@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src https://fonts.googleapis.com 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; font-src 'self' https://fonts.gstatic.com">
 <link rel="icon" href="data:,">
 <title>Английский шаг за шагом</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Manrope:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="reader.css">
 </head>
 <body>
@@ -14,7 +15,7 @@
   <button type="button" id="askv" hidden>Спросить BMO голосом</button>
   <button type="button" id="askt" hidden>Спросить BMO письменно</button>
   <button type="button" id="toc">Содержание и уровни</button>
-  <button type="button" id="own">Мои книги: добавить свою</button>
+  <button type="button" id="own">Выбрать книгу</button>
   <label>Как листать
   <select id="flow">
     <option value="book">Как настоящая книга</option>
