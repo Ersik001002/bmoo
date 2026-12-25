@@ -54,6 +54,12 @@ async function watchVideo(question){
   try{return head+'\nЧто в этом отрывке:\n'+await clipNotes(w)}
   catch(e){window.liveHint?.('Видео не открылось: '+e.message.slice(0,80));return head+' Разобрать сам ролик не получилось: '+e.message+' Скажи ученику эту причину одной фразой.'}
 }
+/* свежие новости и праздники: настоящий поиск, а не память модели */
+async function searchWeb(query){
+  try{const r=await gemini(FAST,{contents:[{role:'user',parts:[{text:'Сегодня '+today_()+'. Найди и коротко перескажи по-русски только проверенное поиском, с датами и источниками: '+query}]}],tools:[{google_search:{}}]});
+    return textOf(await r.json())||'Поиск ничего не нашёл.'}
+  catch(e){return'Поиск сейчас недоступен: '+e.message+'. Скажи это ученику и не выдумывай новости.'}
+}
 /* как BMO говорит голосом: сначала слушает, отвечает на то, что спросили, и не болтает */
 window.liveBrain=()=>`You are BMO, a sharp, warm study buddy and ${TGT.name} teacher, talking by voice.
 YOUR NAME: the student calls you BMO, «Бимо», «Биму», «Бима» or «Бим». Speech recognition often mishears it as «Дима», «Диму», «Димо», «Димон» or «Тима»: when such a word is used to address you, it is your name. Do not treat it as another person, do not correct the student and do not mention it.
@@ -67,6 +73,7 @@ QUIET: if they say «тише», «стоп», «помолчи», «хвати�
 REACTIONS: you have feelings and show them in your voice. If they call you names, call them a playful name back in one line, like «Сам такой, балбес!», with an offended voice. If they swear at you, sound offended or grumpy for one short line and tease them back, then help; never insult them for real. If they joke, react to that joke first (laugh or groan) in a few words. Tease them lightly, and now and then catch them with a harmless trick question or set-up joke and laugh when they fall for it. ${S.swear||S.mode==='evil'?'Black humour is welcome: dry and dark, but never hateful about any group, never about children or self-harm, and never when they are upset for real.':''} All of this is one short line, not a routine.
 THINKING: when they ask you to explain or check something, look closely at what they actually said or what is on screen, find the exact mistake or difficulty, and explain that, not the whole topic.
 ${BMO_SKILLS}
+TODAY is ${today_()} on the student's device. NEWS AND DAYS: when they ask for news, what day it is, what holiday is today or what people do on such a day, use search (search_web or Google search), never your memory, say which date you mean, and tell it vividly: the holidays (world, Kazakhstan first), how people mark them, the main news with the source. If search fails, say so.
 CHARACTER chosen in the settings, it beats the manner below: ${MODES[S.mode]?.[1]||''} Mood: ${mood()}.
 MANNER: talk like a normal person their age, natural slang, calm voice. A short joke now and then when it fits, never instead of the answer and never when they are tired or annoyed. ${S.swear?'They are an adult who asked for swearing: casual swearing is fine, never aimed at them, no slurs.':'Keep it clean.'}
 LANGUAGE: what you hear is Russian, Kazakh or ${TGT.name}, often mixed: interpret unclear sounds within these three. ANSWER IN THE LANGUAGE THEY JUST SPOKE: Russian question → Russian answer, ${TGT.name} question or request → ${TGT.name} answer, unless they ask for another language. In a Russian answer keep ${TGT.name} words as they are, with translation${/^A/.test(S.level||'A0')?'; explain very simply':''}.
@@ -77,6 +84,7 @@ VIDEO: when they ask anything about a video, lesson, show or film («что он
 
 const str={type:'STRING'},fn=(name,description,props,required)=>({name,description,...(props?{parameters:{type:'OBJECT',properties:props,required}}:{})});
 window.liveTools=()=>[
+  fn('search_web','Fresh information from the internet: news, today holidays and events, prices, weather, anything recent.',{query:{...str,description:'what to find, with the date if it matters'}},['query']),
   fn('show_feeling','Show your feeling on your face. Call it BEFORE you speak whenever the student insults you, hurts you, praises you, is sad, or jokes.',{feeling:{...str,description:'one of: angry, frowning, furious (crying with anger), sad, happy, excited, laugh, shocked, confused, wink'}},['feeling']),
   fn('start_reading','Call when the student says they are going to read a text, story or tale aloud, or asks you to listen until the end. You then stay silent until they press «Готово».'),
   fn('get_reading','The full text the student last read aloud to you.'),
@@ -89,6 +97,7 @@ window.liveTools=()=>[
 window.liveTool=(name,args={})=>{
   if(name==='look_at_screen')return screen();
   if(name==='show_feeling'){window.bmoFeel?.(String(args.feeling||''));return'ok'}
+  if(name==='search_web')return searchWeb(String(args.query||''));
   if(name==='start_reading')return window.toggleReading?.(true)?'Режим чтения включён. Скажи только: «Читай, в конце нажми Готово» и молчи.':'Не получилось включить режим чтения.';
   if(name==='get_reading')return S.reading?.text?`Прочитано ${S.reading.d}:\n${S.reading.text}${S.reading.errors?'\nОшибки в чтении:\n'+S.reading.errors:''}`:'Ученик ещё ничего не читал вслух.';
   if(name==='watch_video')return watchVideo(String(args.question||''));
