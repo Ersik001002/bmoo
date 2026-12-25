@@ -40,8 +40,8 @@ async function send(){
 function stopVoice(){voice=false;rec?.abort();rec=null;window.speechSynthesis?.cancel();const b=box?.querySelector('.mic');if(b)b.textContent='Говорить'}
 function listen(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){stopVoice();return toast('Голосовой ввод тут не поддерживается: открой в Chrome')}
-  rec=new R();rec.lang='ru-RU';rec.interimResults=true;let final='';
-  rec.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join('');box.querySelector('input').value=t;if(e.results[e.results.length-1].isFinal)final=t};
+  rec=new R();rec.lang='ru-RU';rec.interimResults=true;let final='';const said={};
+  rec.onresult=e=>{const t=keepName([...e.results].map(r=>r[0].transcript).join(''),said);box.querySelector('input').value=t;if(e.results[e.results.length-1].isFinal)final=t};
   rec.onend=()=>{if(!voice)return;if(final)send();else stopVoice()};
   rec.onerror=e=>{if(e.error==='not-allowed')toast('Разреши доступ к микрофону');stopVoice()};
   rec.start();box.querySelector('.mic').textContent='Слушаю, нажми чтобы остановить'}
