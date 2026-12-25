@@ -23,7 +23,7 @@ function draw(){
   if(!talks[key]?.length){log.innerHTML='<div class="mute small">Спроси про то, что сейчас открыто: слово, правило, реплику из фильма, строчку песни.</div>';return}
   talks[key].forEach(([who,text])=>{const d=document.createElement('div');d.className='tmsg '+(who==='BMO'?'bot':'me');d.innerHTML='<b></b><span></span>';
     d.querySelector('b').textContent=who;d.querySelector('span').innerHTML=docHtml(text);
-    if(who==='BMO'){const s=document.createElement('button');s.type='button';s.textContent='Послушать';s.onclick=()=>say(text);d.append(s)}
+    if(who==='BMO'){const s=document.createElement('button');s.type='button';s.textContent='Послушать';s.onclick=()=>say(text);const k=document.createElement('button');k.type='button';k.textContent='В мою папку';k.dataset.keep=text;d.append(s,k)}
     log.append(d)});
   log.scrollTop=log.scrollHeight}
 async function send(){
@@ -51,9 +51,10 @@ function open(){
     box.innerHTML='<div class="row"><b class="ah"></b><button type="button" class="full">Весь чат</button><button type="button" class="aclose">Закрыть</button></div><div class="tlog" aria-live="polite"></div><div class="row"><input type="text" placeholder="Напиши вопрос" aria-label="Вопрос к BMO"><button type="button" class="go">Спросить</button></div><div class="row"><button type="button" class="mic">Говорить</button><button type="button" data-q="Объясни то, что сейчас на экране, простыми словами">Объясни экран</button><button type="button" data-q="Составь тест по тому, что сейчас на экране">Тест по экрану</button></div>';
     document.body.append(box);
     box.querySelector('.aclose').onclick=close;box.querySelector('.full').onclick=()=>{close();location.hash='chat'};
-    box.querySelector('.go').onclick=send;box.querySelector('.mic').onclick=()=>{if(voice)return stopVoice();voice=true;window.speechSynthesis?.cancel();listen()};
+    box.querySelector('.go').onclick=send;box.querySelector('.mic').onclick=()=>{if(voice)return stopVoice();if(S.key&&window.talk){close();return talk()}voice=true;window.speechSynthesis?.cancel();listen()};
     $$('[data-q]',box).forEach(b=>b.onclick=()=>{box.querySelector('input').value=b.dataset.q;send()});box.querySelector('input').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')send();if(e.key==='Escape')close()}}
   key=here();$('#vid')?.pause();box.hidden=false;box.querySelector('.ah').textContent='BMO: '+title();draw();box.querySelector('input').focus()}
+window.askContext=context;window.askOpen=open;
 const dock=$('#dock');
 dock.title='Спросить BMO';dock.setAttribute('aria-label','Спросить BMO');
 dock.insertAdjacentHTML('beforeend','<span class="dlabel">Спросить</span>');

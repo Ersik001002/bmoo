@@ -116,26 +116,30 @@ async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSiz
   if(j.error)throw Error(j.error.message);
   const l=(j.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>m.name).filter(n=>!/translate|transcribe|robotics/.test(n));
   const rank=n=>/flash.*live|native-audio/.test(n)?3:/live/.test(n)?2:1;return l.sort((a,b)=>rank(b)-rank(a)||b.localeCompare(a))}
-function stopLive(msg){const L=live;if(!L)return;live=null;if(L.me?.trim())keep(L.me.trim(),1);if(L.bot?.trim())keep(L.bot.trim());save();window.liveTalking=window.liveListening=false;
+function stopLive(msg){const L=live;if(!L)return;live=null;if(L.me?.trim())keep(L.me.trim(),1);if(L.bot?.trim())keep(L.bot.trim());save();window.liveTalking=window.liveListening=false;window.liveHint?.(msg||'',true);
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
   const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]] Живой разговор'}const h=$('#livehint');if(h)h.textContent=msg||''}
-addEventListener('hashchange',()=>stopLive());
-async function startLive(){
+window.liveOn=()=>!!live;
+addEventListener('hashchange',()=>{if(!live?.keep)stopLive()});
+async function startLive(opts){
   if(live)return stopLive();
   if(!S.key){location.hash='settings';return toast('Сначала вставь ключ ИИ в настройках')}
-  hush();const L=live={out:[],t:0,me:'',bot:''};busy=true;
-  const b=$('#call'),hint=t=>{const h=$('#livehint');if(h)h.textContent=t};b.classList.add('on');b.innerHTML='[[stop]] Закончить разговор';hint('Соединяюсь…');
+  hush();const L=live={out:[],t:0,me:'',bot:'',keep:!!opts?.keep,stage:0};busy=true;
+  const b=$('#call'),hint=t=>{const h=$('#livehint');if(h)h.textContent=t;window.liveHint?.(t)};if(b){b.classList.add('on');b.innerHTML='[[stop]] Закончить разговор'}hint('Соединяюсь…');
   try{L.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return stopLive('Нет доступа к микрофону')}
   let models;try{models=await liveModels()}catch(e){return stopLive(e.message)}
   if(!models.length)return stopLive('Для этого ключа нет модели живого разговора');
   L.inCtx=new AudioContext({sampleRate:16000});L.outCtx=new AudioContext();
+  const toolSet=()=>{const own=L.keep&&window.liveTools?{functionDeclarations:liveTools()}:null;
+    const list=L.stage===0?[{googleSearch:{}},...(own?[own]:[])]:L.stage===1&&own?[own]:[];return list.length?{tools:list}:{}};
   const connect=i=>{
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
-      systemInstruction:{parts:[{text:brain(true)+HELP_RULE}]},...(L.noTools?{}:{tools:[{googleSearch:{}}]}),inputAudioTranscription:{},outputAudioTranscription:{},
+      systemInstruction:{parts:[{text:brain(true)+HELP_RULE+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
       realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_HIGH',prefixPaddingMs:20,silenceDurationMs:150}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
+      if(m.toolCall){ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f=>{let result;try{result=window.liveTool?liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}})}}));return}
       if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
@@ -148,7 +152,7 @@ async function startLive(){
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
       if(c.turnComplete){if(L.me.trim())keep(L.me.trim(),1);if(L.bot.trim())keep(L.bot.trim());S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot='';
         const box=$('#ch');if(box){box.innerHTML=S.chat.map(bubble).join('');box.scrollTop=1e9}}};
-    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&!L.noTools){L.noTools=true;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.noTools=false;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
+    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&L.stage<2){L.stage++;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.stage=0;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
     proc.onaudioprocess=e=>{if(live===L&&L.ws.readyState===1)L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(e.inputBuffer.getChannelData(0))),mimeType:'audio/pcm;rate=16000'}}}))};
