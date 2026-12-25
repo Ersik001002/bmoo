@@ -18,7 +18,7 @@ const DANCE=[...Array(12).keys()].map(i=>'walk'+i);
 /* рты для речи: от закрытого до широко открытого */
 const MOUTHS=[['say_rest'],['say_mbp','say_oo'],['say_eh','say_th'],['say_oh','say_ee'],['say_aa','say_ee']];
 const SPRITES=[...new Set([...Object.values(POSE),...TALK,...DANCE,...MOUTHS.flat(),'side','back'])];
-SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})});
+addEventListener('load',()=>setTimeout(()=>SPRITES.forEach(n=>{const i=new Image();i.src=`bmoo/${n}.webp`;i.decode?.().catch(()=>{})}),1200));
 let face='idle',faceUntil=0,danceUntil=0,lastBeat=-1;
 document.addEventListener('click',e=>{if(e.target.matches('.stage .bm,.banner .bm'))danceUntil=Date.now()+9000});
 window.faceMood=(m,ms=7000)=>{face=POSE[m]?m:'idle';faceUntil=Date.now()+ms};

@@ -146,3 +146,5 @@ $('#own').onclick=myBooks;
 /* при каждом открытии человек сам выбирает, что читать, даже если книга одна */
 window.afterBook=()=>myBooks(true);
 if(B)window.afterBook();
+/* шрифт сайта подгружаем после всего: на слабой связи книга открывается без него */
+document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Manrope:wght@400;500;700&display=swap'}));

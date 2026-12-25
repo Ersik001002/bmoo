@@ -190,3 +190,5 @@ body.inbook #livepill,body.inbook #askbmo{bottom:calc(var(--navh,0px) + 62px)}
 .kscreen{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:14px;background:#fff;color:#222;font:13px system-ui,sans-serif}
 .kline{flex:1;min-width:140px;padding:8px 10px;border:1px solid #c9ccd1;border-radius:8px}.kbtn{padding:8px 14px;border-radius:999px;background:#1a5fd0;color:#fff;font-weight:700;outline:3px solid #ff9f1a;outline-offset:2px}
 .keyguide a.go{display:inline-block;padding:12px 22px;border-radius:999px;background:var(--lime,#d1fe17);color:#0b0c0d;font-weight:800;text-decoration:none}
+
+@media(pointer:coarse){img.bm,.stage img.bm,.banner img.bm{filter:none}}
