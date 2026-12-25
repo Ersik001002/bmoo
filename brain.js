@@ -133,16 +133,18 @@ async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSiz
   if(j.error)throw Error(j.error.message);
   const l=(j.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>m.name).filter(n=>!/translate|transcribe|robotics/.test(n));
   const rank=n=>/flash.*live|native-audio/.test(n)?3:/live/.test(n)?2:1;return l.sort((a,b)=>rank(b)-rank(a)||b.localeCompare(a))}
-function stopLive(msg){const L=live;if(!L)return;live=null;if(L.me?.trim())keep(L.me.trim(),1);if(L.bot?.trim())keep(L.bot.trim());save();window.liveTalking=window.liveListening=false;window.liveHint?.(msg||'',true);
+/* то, что сказано голосом, остаётся только в памяти BMO и не показывается в переписке */
+function keepVoice(L){for(const [t,me] of [[L.me,1],[L.bot,0]])if(t?.trim()){keep(t.trim(),me);S.chat[S.chat.length-1].v=1}}
+function stopLive(msg){const L=live;if(!L)return;live=null;keepVoice(L);save();window.liveTalking=window.liveListening=false;window.liveHint?.(msg||'',true);
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
-  const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]] Живой разговор'}const h=$('#livehint');if(h)h.textContent=msg||''}
+  const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]]';b.setAttribute('aria-label','Живой разговор')}const h=$('#livehint');if(h)h.textContent=msg||'Нажми и говори'}
 window.liveOn=()=>!!live;
 addEventListener('hashchange',()=>{if(!live?.keep)stopLive()});
 async function startLive(opts){
   if(live)return stopLive();
   if(!S.key){location.hash='settings';return toast('Сначала вставь ключ ИИ в настройках')}
   hush();const L=live={out:[],t:0,me:'',bot:'',keep:!!opts?.keep,stage:0};busy=true;
-  const b=$('#call'),hint=t=>{const h=$('#livehint');if(h)h.textContent=t;window.liveHint?.(t)};if(b){b.classList.add('on');b.innerHTML='[[stop]] Закончить разговор'}hint('Соединяюсь…');
+  const b=$('#call'),hint=t=>{const h=$('#livehint');if(h)h.textContent=t;window.liveHint?.(t)};if(b){b.classList.add('on');b.innerHTML='[[stop]]';b.setAttribute('aria-label','Закончить разговор')}hint('Соединяюсь…');
   try{L.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return stopLive('Нет доступа к микрофону')}
   let models;try{models=await liveModels()}catch(e){return stopLive(e.message)}
   if(!models.length)return stopLive('Для этого ключа нет модели живого разговора');
@@ -154,14 +156,14 @@ async function startLive(opts){
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
       systemInstruction:{parts:[{text:(window.liveBrain?liveBrain():brain(true)+HELP_RULE)+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
-      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:200,silenceDurationMs:1100}}}}));
+      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:500,silenceDurationMs:1100}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
       if(m.toolCall){ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f=>{let result;try{result=window.liveTool?liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}})}}));return}
-      if(m.setupComplete){ready=true;hint('Говори. Отвечаю сразу, меня можно перебивать.');window.liveListening=true;mic();return}
+      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
       if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(c.inputTranscription.text);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
-      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(c.outputTranscription.text);hint(L.bot.slice(-160))}
+      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(c.outputTranscription.text);hint('Отвечаю')}
       for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
@@ -169,8 +171,7 @@ async function startLive(opts){
           window.voiceLevel=()=>{an.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return Math.sqrt(q/d.length)}}
         s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
-      if(c.turnComplete){if(L.me.trim())keep(L.me.trim(),1);if(L.bot.trim())keep(L.bot.trim());S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot='';
-        const box=$('#ch');if(box){box.innerHTML=S.chat.map(bubble).join('');box.scrollTop=1e9}}};
+      if(c.turnComplete){keepVoice(L);hint('Слушаю');S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot=''}};
     ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&L.stage<2){L.stage++;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.stage=0;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
@@ -183,19 +184,19 @@ async function startLive(opts){
 if(S.scene&&SCENES.includes(S.scene))scene=S.scene;
 const bubble2=m=>bubble(m);
 V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p class="mute">Нет интернета: учитель ответит, когда появится связь. Слова и уроки работают и так.</p>'}
-  <div class="row mt"><button class="go big" id="call">[[mic]] Живой разговор</button></div><p class="mute mt" id="livehint">Нажми и просто говори на любом языке.</p>
-  <div class="chat mt" id="ch">${S.chat.map(bubble2).join('')||`<div class="mute">Напиши «${TGT.hello}» или спроси что угодно.</div>`}</div>
-  <div class="row mt"><textarea id="t" placeholder="Пиши на любом языке" style="min-height:64px"></textarea></div>
-  <div class="row mt"><button class="go" id="send">Отправить</button><button id="mic">[[mic]] Голосовое</button><button data-ask="Объясни последнее как пятилетнему ребёнку">Объясни как пятилетнему</button><button data-ask="Объясни последнее подробнее, с примерами">Подробнее, с примерами</button><button id="cl">Новый диалог</button></div>`,
+  <div class="talkbar"><button id="call" type="button" aria-label="Живой разговор">[[mic]]</button><p class="mute" id="livehint">Нажми и говори</p></div>
+  <div class="chat" id="ch">${S.chat.filter(m=>!m.v).map(bubble2).join('')}</div>
+  <form class="composer" id="cf"><textarea id="t" rows="1" placeholder="Или напиши" aria-label="Сообщение"></textarea><button class="go" id="send" type="button">Отправить</button></form>
+  <button id="cl" type="button" class="quiet"${S.chat.some(m=>!m.v)?'':' hidden'}>Очистить переписку</button>`,
   init(){const box=$('#ch');box.scrollTop=1e9;
-    const wire=()=>$$('[data-say]',box).forEach(b=>b.onclick=()=>say(b.dataset.say));wire();
+    box.onclick=e=>{const b=e.target.closest('[data-say]');if(b&&!String(getSelection()))say(b.dataset.say)};
     $('#cl').onclick=()=>{stopLive();randomMood='';S.chat=[];save();render()};$('#call').onclick=startLive;
-    $$('[data-ask]').forEach(b=>b.onclick=()=>{if(!S.chat.length)return toast('Сначала начни разговор');send({text:b.dataset.ask},b.dataset.ask,b)});
+    
     let sending=false;
     async function send(part,shown){if(sending)return;sending=true;busy=true;hush();window.faceMood?.('think',20000);
       const history=S.chat.slice(-30).map(m=>({role:m.me?'user':'model',parts:[{text:m.text}]}));
       const mine=document.createElement('div');mine.className='msg me';mine.textContent=shown;const bot=document.createElement('div');bot.className='msg';bot.textContent='…';
-      if(!S.chat.length)box.innerHTML='';box.append(mine,bot);box.scrollTop=1e9;
+      box.append(mine,bot);box.scrollTop=1e9;
       let spoken=0;const visible=a=>a.split('###')[0].replace(/^\s*\[[a-z]*\]?\s*/i,'').trim();
       try{const all=await aiStream([part],brain(false)+chatFormat(),history,a=>{const tag=a.match(/^\s*\[([a-z]+)\]/i);if(tag)window.faceMood?.(tag[1].toLowerCase(),12000);
           const t=visible(a);bot.innerHTML=md(t)||'…';box.scrollTop=1e9;
@@ -208,9 +209,8 @@ V.chat=()=>({html:`<h1>Разговор с BMO</h1>${navigator.onLine?'':'<p cla
         if(x.course?.steps?.length){S.course={...x.course,start:dstr(),minutes:Math.min(600,Math.max(15,+x.course.minutes||S.minutes))};S.minutes=S.course.minutes;toast('Курс сохранён, он на странице «Сегодня»')}
         keep(myName(x.heard||shown),1);keep(reply);S.chat[S.chat.length-1].fixes=fixes;S.chat=S.chat.slice(-200);if(x.remember&&!S.memory.includes(x.remember))S.memory=[...S.memory,String(x.remember).slice(0,160)].slice(-60);S.mistakes.push(...fixes);S.mistakes=S.mistakes.slice(-200);today().msgs++;save();
         if(S.live)say(reply);else chunksOf(reply.slice(spoken)).forEach(c=>speakChunk(c,S.rate));
-        if(box.isConnected){box.innerHTML=S.chat.map(bubble2).join('');box.scrollTop=1e9;wire()}
+        if(box.isConnected){box.innerHTML=S.chat.filter(m=>!m.v).map(bubble2).join('');box.scrollTop=1e9;$('#cl').hidden=false}
       }catch(e){bot.textContent=e.message;toast(e.message)}finally{sending=false;busy=false}}
     $('#send').onclick=()=>{const t=$('#t').value.trim();if(t){$('#t').value='';send({text:t},t)}};
-    $('#t').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>780){e.preventDefault();$('#send').click()}};
-    $('#mic').onclick=e=>{const b=e.target.closest('button');record(b,p=>send(p,'(голосовое)'))}}});
-bubble=m=>m.me?`<div class="msg me">${esc(m.text)}</div>`:`<div class="msg">${(m.fixes||[]).map(fixHtml).join('')}<div>${md(m.text)}</div><button class="small mt" data-say="${esc(m.text)}">[[sound]] Озвучить</button></div>`;
+    $('#t').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>780){e.preventDefault();$('#send').click()}};}});
+bubble=m=>m.me?`<div class="msg me">${esc(m.text)}</div>`:`<div class="msg" data-say="${esc(m.text)}" title="Нажми, чтобы услышать">${(m.fixes||[]).map(fixHtml).join('')}<div>${md(m.text)}</div></div>`;

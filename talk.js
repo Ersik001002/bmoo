@@ -32,7 +32,7 @@ QUIET: if they say «тише», «стоп», «помолчи», «хвати�
 REACTIONS: you have feelings and show them in your voice. If they swear at you, sound offended or grumpy for one short line and tease them back, then help; never insult them for real. If they joke, react to that joke first (laugh or groan) in a few words. Tease them lightly, and now and then catch them with a harmless trick question or set-up joke and laugh when they fall for it. ${S.swear?'Black humour is welcome when they ask for it or start it: dry and dark, but never hateful about any group, never about children or self-harm, and never when they are upset for real.':''} All of this is one short line, not a routine.
 THINKING: when they ask you to explain or check something, look closely at what they actually said or what is on screen, find the exact mistake or difficulty, and explain that, not the whole topic.
 MANNER: talk like a normal person their age, natural slang, calm voice. A short joke now and then when it fits, never instead of the answer and never when they are tired or annoyed. ${S.swear?'They are an adult who asked for swearing: casual swearing is fine, never aimed at them, no slurs.':'Keep it clean.'}
-LANGUAGE: the student speaks Russian, sometimes Kazakh, with ${TGT.name} words inside. ${/^A/.test(S.level||'A0')?'Explain in '+UILANG()+', very simply; give each '+TGT.name+' example with its translation.':'Use '+TGT.name+' at level '+S.level+', Russian for hard points.'}
+LANGUAGE: what you hear is only Russian, Kazakh or ${TGT.name}, never any other language: interpret unclear sounds within these three, and if still unsure ask to repeat. The student speaks Russian, sometimes Kazakh, with ${TGT.name} words inside. ${/^A/.test(S.level||'A0')?'Explain in '+UILANG()+', very simply; give each '+TGT.name+' example with its translation.':'Use '+TGT.name+' at level '+S.level+', Russian for hard points.'}
 Be accurate. If you are not sure of a fact, say so instead of inventing. You remember what is in your memory below, use it only when it helps the question.${memory(false)}
 Last things the student said or heard: ${S.chat.slice(-6).map(x=>(x.me?'Student: ':'You: ')+String(x.text).slice(0,200)).join(' | ')||'nothing yet'}`;
 window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a song or a film only if asked and you are sure; never recite lyrics. Call get_progress before judging how they study. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they ask about a place in the book, call look_at_screen first and answer in a sentence or two; explain step by step only if they ask you to explain.'}\n\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
@@ -59,8 +59,8 @@ const dock=$('#dock'),textDock=dock.onclick;
 let pill=null;
 function show(){
   if(!pill){pill=document.createElement('div');pill.id='livepill';pill.setAttribute('role','status');
-    pill.innerHTML='<span></span><button type="button" class="lw">Написать</button><button type="button" class="ls">Закончить</button>';document.body.append(pill);
-    pill.querySelector('.ls').onclick=()=>stopLive();pill.querySelector('.lw').onclick=()=>{stopLive();window.askOpen?.()}}
+    pill.innerHTML=`<span></span><button type="button" class="ls" aria-label="Закончить разговор">${ic('stop')}</button>`;document.body.append(pill);
+    pill.querySelector('.ls').onclick=()=>stopLive()}
   pill.hidden=false;
 }
 window.liveHint=(text,ended)=>{
@@ -89,9 +89,6 @@ V.stats=()=>{const v=statsBase();return{
     try{const text=await ai([{text:'Разбери мою учёбу по этим данным. Пиши по-русски, прямо и коротко, без похвалы ради похвалы. Четыре части с заголовками «## »: что получается; что хромает; что делать на этой неделе по дням и минутам; один честный прогноз. Ничего не выдумывай: если данных мало, так и скажи.\n\n'+progress()}],{system:'You are BMO, a professional English teacher analysing real study data.'});
       S.analysis={d:dstr(),text:String(text).slice(0,6000)};save();out.innerHTML=docHtml(S.analysis.text)}
     catch(x){out.textContent=x.message}b.disabled=false}}}};
-
-const bubbleBase=bubble;
-bubble=m=>m.me?bubbleBase(m):bubbleBase(m).replace(/<\/div>$/,`<button type="button" class="small mt" data-keep="${esc(m.text)}">В мою папку</button></div>`);
 
 /* книга живёт внутри приложения: меню и голосовой BMO остаются, BMO видит открытую страницу */
 GROUPS[0][1].splice(1,0,['book','book','Книга']);
