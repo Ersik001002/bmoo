@@ -73,6 +73,8 @@ function choices(list,i){
   let other=[...new Set(list.map(x=>String(x[1]).split('|')[0]))].filter(x=>!right(x,a));
   if(/^(true|false)$/.test(first))other=[first==='true'?'false':'true'];
   if(!other.length)return'';
+  /* пропуск в начале предложения: все варианты с большой буквы, иначе верный виден сразу */
+  if(q.startsWith('___'))other=other.map(x=>x[0].toUpperCase()+x.slice(1));
   return`<div class="opts">${mix([first,...mix(other,q).slice(0,2)],q+first).map(o=>`<button type="button" data-set="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 }
 function quiz(key,list){
@@ -145,9 +147,45 @@ const current=()=>paged()?Math.round(Math.abs(m.scrollLeft)/step()):0;
 /* в горизонтали две страницы на экране: добавляем пустую колонку, чтобы разворот всегда был целым */
 function evenOut(){m.querySelector('.padcol')?.remove();if(!paged()||getComputedStyle(m).columnCount!=='2')return;
   if(m.scrollWidth%step()>step()*.25&&m.scrollWidth%step()<step()*.75){const p=document.createElement('div');p.className='padcol';m.append(p)}}
+const html=c=>c.type==='own'?c.html:c.type==='topic'?topic(c):c.type==='review'?review(c):reading(c);
+/* сквозные номера страниц, как в настоящей книге: каждую главу один раз тихо раскладываем под размер экрана */
+let pages=[],pagesKey='',pagesFor=null,pagesTimer=0;
+const cols=()=>getComputedStyle(m).columnCount==='2'?2:1;
+function measure(){
+  const key=[m.clientWidth,m.clientHeight,getComputedStyle(document.documentElement).getPropertyValue('--size')].join(':');
+  if(key===pagesKey&&pagesFor===B.order)return;
+  pagesKey=key;pagesFor=B.order;pages=[];clearTimeout(pagesTimer);
+  const order=B.order;
+  if(order[0]?.pdf){pages=order.map(()=>1);return}
+  const box=m.cloneNode(false),r=m.getBoundingClientRect(),per=cols();
+  box.removeAttribute('id');box.classList.remove('oncover');box.setAttribute('aria-hidden','true');box.inert=true;
+  Object.assign(box.style,{position:'fixed',left:'0',top:'0',width:r.width+'px',height:r.height+'px',visibility:'hidden',zIndex:'-1'});
+  document.body.append(box);
+  let i=0;
+  const work=()=>{
+    if(pagesKey!==key||pagesFor!==order){box.remove();return}
+    const stop=Date.now()+12;
+    while(i<order.length&&Date.now()<stop){box.innerHTML=html(order[i]);pages[i]??=Math.max(1,Math.ceil(box.scrollWidth/box.clientWidth-.25))*per;i++}
+    if(i<order.length)pagesTimer=setTimeout(work,16);else{box.remove();showPage();numberContents()}
+  };
+  pagesTimer=setTimeout(work,60);
+}
+const pageOf=i=>{if(!paged())return'';let n=1;for(let k=0;k<i;k++){if(!pages[k])return'';n+=pages[k]}return n};
+function numberContents(){$('#index').querySelectorAll('.list [data-i] em').forEach(e=>{const p=pageOf(+e.parentElement.dataset.i);e.textContent=p?'стр. '+p:''})}
+function showPage(){
+  const out=$('#pg');
+  if(!B||at<0){out.textContent='';return}
+  if(!paged()){out.textContent=`часть ${at+1} из ${B.order.length}`;return}
+  const per=B.order[at].pdf?1:cols();
+  if(!B.order[at].pdf)pages[at]=count()*per;
+  const ready=B.order.every((_,i)=>pages[i]),sum=l=>l.reduce((n,x)=>n+x,0);
+  if(!ready){out.textContent='';return}
+  const first=sum(pages.slice(0,at))+current()*per+1;
+  out.innerHTML=`<b>${per===2?first+'–'+(first+1):first}</b> <small>из ${sum(pages)}</small>`;
+}
 function pageInfo(){
-  const n=B?B.order.length:1;
-  $('#pg').textContent=at<0?'':Math.min(100,Math.round((at+current()/count())/n*100))+'%';
+  if(B&&paged())measure();
+  showPage();
   if(B)store(posKey,{i:at,p:current()});
 }
 const toPage=p=>{if(paged())m.scrollLeft=sign()*(p==='last'?count()-1:Math.max(0,Math.min(count()-1,p)))*step()};
@@ -158,7 +196,7 @@ function render(i,page=0){
   m.classList.toggle('oncover',!c||!!c.pdf);m.classList.remove('hide-ru');
   m.innerHTML=!c&&B.own?`<div class="cover"><h1>${esc(B.title)}</h1></div>`
     :!c?`<div class="cover"><img src="img/${B.order[0].art.f}" alt=""><h1>Английский<br>шаг за шагом</h1></div>`
-    :(c.type==='own'?c.html:c.type==='topic'?topic(c):c.type==='review'?review(c):reading(c));
+    :html(c);
   /* без страниц читают лентой: тогда нужны кнопки в конце */
   if(!paged())m.insertAdjacentHTML('beforeend',`<div class="nav">${i>=0?'<button type="button" id="prev">Назад</button>':''}${i<B.order.length-1?'<button type="button" id="next">Дальше</button>':''}</div>`);
   history.replaceState(null,'',B.own?'#own':'#'+(i<0?'cover':i));
@@ -176,14 +214,17 @@ function contents(){$('#index').classList.remove('site');
   menu(false);const box=$('#index');box.hidden=false;box.scrollTop=0;
   box.innerHTML=`<div class="inner"><div class="tools"><button type="button" id="iclose">Вернуться к книге</button></div>
     <input id="find" type="search" placeholder="Найти тему или текст" aria-label="Найти тему или текст">
+    ${B.own?'':`<div class="tools levels kinds">${[['','Всё по порядку'],['topic','Грамматика'],['reading','Сказки и тексты'],['review','Повторение']].map(([k,t],i)=>`<button type="button" data-k="${k}" class="${i?'':'on'}">${t}</button>`).join('')}</div>`}
     <div class="tools levels">${['Все',...new Set(B.order.map(c=>c.level))].map((l,i)=>`<button type="button" data-l="${i?l:''}" class="${i?'':'on'}">${l}</button>`).join('')}</div><div class="list">${B.order.map((c,i)=>
-    `<button type="button" data-i="${i}" class="${done[c.id]?'done':''}"><b>${c.type==='topic'?c.n:''}</b><span>${esc(c.title)}</span><i>${c.type==='own'?'':c.type==='topic'?c.level:c.type==='review'?'повторение':'чтение '+c.level}</i></button>`).join('')}</div></div>`;
+    `<button type="button" data-i="${i}" data-type="${c.type==='topic'||c.type==='review'?c.type:'reading'}" class="${done[c.id]?'done':''}"><b>${c.type==='topic'?c.n:''}</b><span>${esc(c.title)}</span><i>${c.type==='own'?'':c.type==='topic'?c.level:c.type==='review'?'повторение':'чтение '+c.level}</i><em></em></button>`).join('')}</div></div>`;
+  numberContents();
   $('#iclose').onclick=()=>{box.hidden=true};
   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{box.hidden=true;endFlip();render(+b.dataset.i)});
-  let level='';
-  const sift=()=>{const q=norm($('#find').value);box.querySelectorAll('[data-i]').forEach(b=>b.hidden=(!!q&&!norm(b.textContent).includes(q))||(!!level&&B.order[+b.dataset.i].level!==level))};
+  let level='',kind='';
+  const sift=()=>{const q=norm($('#find').value);box.querySelectorAll('[data-i]').forEach(b=>b.hidden=(!!q&&!norm(b.textContent).includes(q))||(!!level&&B.order[+b.dataset.i].level!==level)||(!!kind&&b.dataset.type!==kind))};
   $('#find').oninput=sift;
   box.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=b.dataset.l;box.querySelectorAll('[data-l]').forEach(x=>x.classList.toggle('on',x===b));sift()});
+  box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.dataset.k;box.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',x===b));sift()});
 }
 $('#toc').onclick=contents;
 $('#wipeall').onclick=()=>{if(!confirm('Стереть все ответы во всей книге?'))return;ans={};store('bookAns',ans);menu(false);if(B)render(at,current())};
