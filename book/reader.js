@@ -210,6 +210,26 @@ function render(i,page=0){
   pageInfo();
 }
 
+/* BMO: открыть страницу по номеру (тому, что в нижнем углу) и сказать, где мы */
+window.bookWhere=()=>{if(!B)return'';const n=[$('#fl').textContent,$('#fr').textContent].filter(Boolean).join(' и '),all=B.order.every((_,i)=>pages[i])?pages.slice(0,B.order.length).reduce((a,b)=>a+b,0):0;
+  return`Книга «${B.title||'Английский шаг за шагом'}»${n?', на экране страница '+n+(all?' из '+all:''):''}`};
+window.bookGoto=async n=>{
+  if(!B)return'Книга ещё не загрузилась.';
+  if(!paged())return'Книга открыта лентой, страниц в этом режиме нет. Скажи переключить «Как листать» на книгу.';
+  $('#index').hidden=true;endFlip();measure();
+  for(let i=0;i<80&&!B.order.every((_,k)=>pages[k]);i++)await new Promise(r=>setTimeout(r,200));
+  if(!B.order.every((_,k)=>pages[k]))return'Страницы ещё считаются, попробуй через несколько секунд.';
+  /* счёт страниц уточняется после открытия главы: проверяем, что попали, иначе ещё раз */
+  for(let go=0;go<4;go++){
+    let first=1,i=0;for(;i<B.order.length-1&&n>=first+pages[i];i++)first+=pages[i];
+    render(i,0);const per=B.order[i].pdf?1:cols(); /* колонки известны только после открытия главы */
+    toPage(Math.max(0,Math.floor((Math.min(n,first+pages[i]-1)-first)/per)));pageInfo();
+    await new Promise(r=>setTimeout(r,500));
+    const now=pageOf(at)+current()*per;if(n>=now&&n<now+per)break;
+  }
+  return window.bookWhere();
+};
+
 /* содержание открывается только из настроек, поверх книги */
 function contents(){$('#index').classList.remove('site');
   menu(false);const box=$('#index');box.hidden=false;box.scrollTop=0;

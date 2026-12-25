@@ -28,6 +28,8 @@ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`
 let seen=null;const notes={};
 function nowWatching(){
   try{if(player?.getCurrentTime&&cur){const t=player.getCurrentTime();if(t>0){seen={id:cur,title:player.getVideoData?.().title||seen?.title||'',t};S.lastVideo=seen;save()}}}catch(e){}
+  if(location.hash==='#videos'&&openVideo){const[,v]=findVideo(openVideo);
+    if(v&&seen?.id!==v.id)seen={id:v.id,title:v.title,t:S.videos[v.id]?.t||0}}
   return seen||S.lastVideo||null;
 }
 setInterval(nowWatching,2000);
@@ -43,7 +45,15 @@ function clipNotes(w){
 window.prepareVideo=()=>{const w=nowWatching();if(w&&S.key&&navigator.onLine)clipNotes(w).catch(()=>{})};
 window.videoPlaying=()=>{const v=$('#vid');let yt=false;try{yt=player?.getPlayerState?.()===1}catch(e){}return yt||!!(v&&!v.paused&&!v.ended&&!v.muted)};
 window.pauseVideo=()=>{try{player?.pauseVideo?.()}catch(e){}$('#vid')?.pause()};
-async function watchVideo(question){
+/* весь ролик целиком: о чём он и что говорилось до места остановки */
+function wholeNotes(w){
+  const key=w.id+':all:'+Math.floor(w.t/60);
+  if(!notes[key]){notes[key]=ai([{fileData:{fileUri:'https://www.youtube.com/watch?v='+w.id,mimeType:'video/*'}},
+      {text:'The student stopped at '+clock(w.t)+'. Write in Russian: 1) what the whole video is about, in two sentences; 2) everything the speaker explained from the start up to '+clock(w.t)+', in order, with times, rules and English examples quoted exactly; 3) briefly what comes after. Only what is really in the video.'}],{video:true,fast:true});
+    notes[key].catch(()=>delete notes[key])}
+  return notes[key];
+}
+async function watchVideo(question,whole){
   const v=$('#vid');
   if(v&&v.currentSrc){const list=window.film?.subs?.length?film.subs:[],t=v.currentTime;
     const near=list.filter(s=>s.z>=t-120&&s.a<=t+4).map(s=>s.t+(s.tr?' ('+s.tr+')':''));
@@ -51,7 +61,8 @@ async function watchVideo(question){
   const w=nowWatching();
   if(!w)return'Ученик сейчас ничего не смотрит в приложении.';
   const head=`Ролик «${w.title}», остановился на ${clock(w.t)}.`;
-  try{return head+'\nЧто в этом отрывке:\n'+await clipNotes(w)}
+  const all=whole||/о ч[её]м|весь|вс[её] вид|целиком|сначала|с начала|до этого|что объясн|что говор/i.test(question);
+  try{return head+(all?'\nРазбор ролика:\n'+await wholeNotes(w):'\nЧто в этом отрывке:\n'+await clipNotes(w))+'\nОбъясни это так, как просит ученик: коротко, простыми словами или как пятилетнему.'}
   catch(e){window.liveHint?.('Видео не открылось: '+e.message.slice(0,80));return head+' Разобрать сам ролик не получилось: '+e.message+' Скажи ученику эту причину одной фразой.'}
 }
 /* свежие новости и праздники: настоящий поиск, а не память модели */
@@ -61,7 +72,7 @@ async function searchWeb(query){
   catch(e){return'Поиск сейчас недоступен: '+e.message+'. Скажи это ученику и не выдумывай новости.'}
 }
 /* переходим только по прямой просьбе */
-const askedToGo=()=>{const t=window.saidNow?.()||'';return!t.trim()||/раздел|зайд|зайт|откр|перейд|переход|вернись|покаж|включи|запусти|книг|страниц|open|go to|show/i.test(t)};
+const askedToGo=()=>{const t=window.saidNow?.()||'';return!/расскаж|сказк|объясн|спой|стих|истори/i.test(t)||/раздел|зайд|зайт|откр|перейд|переход|вернись|покаж|включи|запусти|книг|страниц|open|go to|show/i.test(t)};
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const inBook=()=>{const f=$('#bookframe');return f?.contentWindow?.myBooks&&f.contentDocument?.querySelector('#m')?f:null};
 const plain=t=>String(t).toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
@@ -85,6 +96,49 @@ async function bookPage(dir){
   f.contentDocument.querySelector(/back|назад|prev/i.test(dir)?'#back':'#fwd')?.click();await nap(900);
   return window.bookText()||'Здесь текста нет.';
 }
+/* что на экране и нажать то, что там есть */
+const roots=()=>{const m=$('#modal'),f=inBook();if(m&&!m.hidden)return[m];return f?[f.contentDocument.body]:[$('#view')]};
+const shown=el=>el.getClientRects().length>0;
+const NO=/удал|стереть|стер[еи]|сброс|очист|выйти|delete|wipe|reset/i;
+const clickable=()=>roots().flatMap(r=>[...r.querySelectorAll('button,a[href],summary,[role=button],input[type=checkbox],input[type=radio]')]).filter(el=>shown(el)&&!el.disabled&&!el.matches('#call,#bmo,#askv,[data-del]'));
+const label=el=>(el.innerText||el.closest('label')?.innerText||el.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
+/* «С1» голосом приходит русскими буквами */
+const codes=t=>plain(t).replace(/(^| )([абвс]) ?([012])(?= |$)/g,(x,s,l,d)=>s+{а:'a',б:'b',в:'b',с:'c'}[l]+d);
+async function press(name){
+  const want=codes(name);if(!want)return'Не понял, что нажать.';
+  const score=t=>{const x=codes(t);return!x?0:x===want?3:x.startsWith(want+' ')||x.endsWith(' '+want)?2:want.length>2&&x.includes(want)?1:0};
+  const best=list=>list.map(e=>[score(e[0]),e[1]]).filter(e=>e[0]).sort((a,b)=>b[0]-a[0])[0]?.[1];
+  const el=best(clickable().map(e=>[label(e),e]));
+  if(el){if(NO.test(label(el)))return'Это кнопка удаления или выхода: пусть ученик нажмёт её сам.';el.click();await nap(900);return'Нажато «'+label(el).slice(0,80)+'».\n'+look()}
+  const opt=best(roots().flatMap(r=>[...r.querySelectorAll('select')]).filter(shown).flatMap(s=>[...s.options].map(o=>[o.text,[s,o]])));
+  if(opt){opt[0].value=opt[1].value;opt[0].dispatchEvent(new opt[0].ownerDocument.defaultView.Event('change',{bubbles:true}));await nap(900);return'Выбрано «'+opt[1].text+'».\n'+look()}
+  return'Такой кнопки на экране нет, ничего не нажато.\n'+look();
+}
+function look(){
+  const f=inBook(),names=[...new Set(clickable().map(label).filter(x=>x&&x.length<40))].slice(0,60);
+  const w=location.hash==='#videos'&&openVideo?nowWatching():null;
+  return`${w?`Открыт ролик «${w.title}», остановлен на ${clock(w.t)}.\n`:''}Сейчас открыт раздел «${f?'Книга':$('#view h1')?.innerText||location.hash.slice(1)||'Сегодня'}».${f?'\n'+f.contentWindow.bookWhere():''}\n${screen()}${names.length?'\nКнопки на экране: '+names.join(' | '):''}`;
+}
+async function openSection(raw){
+  let id=String(raw).split(' ')[0].toLowerCase();const t=plain(raw),dict=/словар|dictionary/.test(t)||id==='dictionary';
+  if(dict)id='words';
+  else if(!V[id])id=GROUPS.flatMap(g=>g[1]).find(x=>t.includes(plain(x[2])))?.[0]||(/настро/.test(t)?'settings':/книг/.test(t)?'book':'');
+  if(!V[id])return'Нет такого раздела, никуда не перешли.';
+  if(dict)wtab='dict';
+  if(location.hash==='#'+id)render();else location.hash=id;
+  await nap(id==='book'?1800:700);
+  return location.hash==='#'+id?'Открыто.\n'+look():'Раздел не открылся.';
+}
+async function goPage(n){
+  if(!(n>0))return'Не понял номер страницы.';
+  if(location.hash!=='#book')location.hash='book';
+  let f;for(let i=0;i<40&&!(f=inBook());i++)await nap(200);
+  if(!f)return'Книга не открылась.';
+  const doc=f.contentDocument;
+  if(doc.querySelector('#index.site:not([hidden])')||!f.contentWindow.bookWhere()){await nap(600);
+    ([...doc.querySelectorAll('#index .bk')].find(x=>/недавно/.test(x.textContent))?.querySelector('button')||doc.querySelector('#ownmain'))?.click();await nap(1500)}
+  return await f.contentWindow.bookGoto(n)+'\n'+window.bookText();
+}
 /* как BMO говорит голосом: сначала слушает, отвечает на то, что спросили, и не болтает */
 window.liveBrain=()=>`You are BMO, a sharp, warm study buddy and ${TGT.name} teacher, talking by voice.
 YOUR NAME: the student calls you BMO, «Бимо», «Биму», «Бима» or «Бим». Speech recognition often mishears it as «Дима», «Диму», «Димо», «Димон» or «Тима»: when such a word is used to address you, it is your name. Do not treat it as another person, do not correct the student and do not mention it.
@@ -105,6 +159,7 @@ LANGUAGE: what you hear is Russian, Kazakh or ${TGT.name}, often mixed: interpre
 Be accurate. If you are not sure of a fact, say so instead of inventing. You remember what is in your memory below, use it only when it helps the question.${memory(false)}
 Last things the student said or heard: ${S.chat.slice(-6).map(x=>(x.me?'Student: ':'You: ')+String(x.text).slice(0,200)).join(' | ')||'nothing yet'}`;
 window.liveSystem=()=>`\nYou are now talking by voice, floating over the whole app. The student can move between sections while you talk. When they say "this word", "here", "this" or ask about what they see, call look_at_screen first, never guess. For a question about a word give only what was asked: «что значит» means the translation and at most one short example. Translations, level, usage, who says it and more examples only when they ask for them or say «всё про это слово». Name a real song or film only if you are sure; never recite copyrighted lyrics, your own songs are welcome. Call get_progress before judging how they study. STAY WHERE THEY ARE: «расскажи рассказ», «расскажи сказку», «объясни», «спой» mean do it yourself, out loud, right here: never open any section for that. Change section or open the book only when they directly say to go there or open it; if they name a book or story in it, call open_book, then read the page aloud word for word, and book_page for the next one. SLEEP: on «Бимо, спать» or «Бимо, стоп» call go_to_sleep.
+YOUR EYES AND HANDS: you do not see the screen by yourself. Before saying where you are, what page it is or what is on screen, call look_at_screen. To move: open_section (словарь = words dictionary), go_page for a page number, press for a button, tab or level on the screen, one step at a time. Say «открыл», «нажал», «перешёл» only after a tool result confirms it; if it says it did not happen, say so honestly.
 LONG TEXTS: when they want to read something aloud to you, call start_reading. When they ask to review a text or story they read («сделай разбор», «объясни по полочкам», «что там было», «какая грамматика»), use the text you got, or call get_reading, or look_at_screen for a text on screen. Then answer as fully as needed, in order: what happens, the difficult words with translation, the grammar used with examples from that very text. Do not cut it short and do not invent lines that are not in the text.
 VIDEO: when they ask anything about a video, lesson, show or film («что он сказал», «не понял», «объясни это», «о чём сейчас»), call watch_video FIRST with their question, then explain from what it returns, in simple words, as fully as they need. Never guess what was in a video. Do what they ask with the tools: create_plan, save_to_folder, open_section. Never claim you did something without calling the tool.${$('#bookframe')?BOOK_RULE:' When they ask about a place in the book, call look_at_screen first and answer in a sentence or two; explain step by step only if they ask you to explain.'}\n\n${nowWatching()?`\nTHEY ARE WATCHING the video «${nowWatching().title}», stopped at ${clock(nowWatching().t)}. A question like «что это значит», «не понял», «что он сказал», «объясни» is about this video: call watch_video, then answer.`:''}\nSCREEN AT THE START:\n${screen().slice(0,2500)}`;
 
@@ -117,19 +172,23 @@ window.liveTools=()=>[
   fn('show_feeling','Show your feeling on your face. Call it BEFORE you speak whenever the student insults you, hurts you, praises you, is sad, or jokes.',{feeling:{...str,description:'one of: angry, frowning, furious (crying with anger), sad, happy, excited, laugh, shocked, confused, wink'}},['feeling']),
   fn('start_reading','Call when the student says they are going to read a text, story or tale aloud, or asks you to listen until the end. You then stay silent until they press «Готово».'),
   fn('get_reading','The full text the student last read aloud to you.'),
-  fn('watch_video','What the student is watching now: title, the current time, and what is said and explained around that moment. Call before answering anything about a video, lesson, show or film.',{question:{...str,description:'what the student wants to know, in their words'}},['question']),
-  fn('look_at_screen','Text the student sees right now: section, open card, selection, last tapped word.'),
+  fn('watch_video','What the student is watching now: title, the current time, and what is said and explained around that moment. Call before answering anything about a video, lesson, show or film.',{question:{...str,description:'what the student wants to know, in their words'},whole:{type:'BOOLEAN',description:'true when they ask about the whole video or everything the speaker said, false for the last moment'}},['question']),
+  fn('look_at_screen','Your eyes: which section is open, the book page number, the text on screen and the buttons there.'),
+  fn('go_page','Open the book at an exact page number, the number printed at the bottom of the page. Use for any «перейди на страницу N»; never flip one by one.',{page:{type:'INTEGER',description:'page number'}},['page']),
+  fn('press','Press a button, tab, level, word or list item that is on the screen now, or pick from a list, by its visible text, e.g. «Словарь», «C1», «Настройки».',{text:{...str,description:'the visible label'}},['text']),
   fn('get_progress','How much and what the student studied, streak, words, mistakes.'),
   fn('create_plan','Create and save a study plan in the app.',{request:{...str,description:'Russian request with duration, e.g. "составь план на 4 недели до IELTS 6, 2 часа в день"'}},['request']),
   fn('save_to_folder','Save a test, story, essay, explanation or word list into the folder section.',{title:str,text:str},['title','text']),
   fn('open_section','Open a section of the app.',{section:{...str,description:'one of: '+GROUPS.flatMap(g=>g[1]).map(x=>`${x[0]} (${x[2]})`).join(', ')}},['section'])];
 window.liveTool=(name,args={})=>{
-  if(name==='look_at_screen')return screen();
+  if(name==='look_at_screen')return look();
+  if(name==='go_page')return goPage(parseInt(args.page,10));
+  if(name==='press')return press(String(args.text||''));
   if(name==='show_feeling'){window.bmoFeel?.(String(args.feeling||''));return'ok'}
   if(name==='search_web')return searchWeb(String(args.query||''));
   if(name==='start_reading')return window.toggleReading?.(true)?'Режим чтения включён. Скажи только: «Читай, в конце нажми Готово» и молчи.':'Не получилось включить режим чтения.';
   if(name==='get_reading')return S.reading?.text?`Прочитано ${S.reading.d}:\n${S.reading.text}${S.reading.errors?'\nОшибки в чтении:\n'+S.reading.errors:''}`:'Ученик ещё ничего не читал вслух.';
-  if(name==='watch_video')return watchVideo(String(args.question||''));
+  if(name==='watch_video')return watchVideo(String(args.question||''),!!args.whole);
   if(name==='get_progress')return progress();
   if(name==='create_plan'){const req=parsePlan(String(args.request||''));if(!req)return'Не понял срок: уточни у ученика, на сколько дней, недель или месяцев нужен план.';
     const p=makePlan(req);save();toast('План сохранён в разделе «Мой план»');return`Сохранён план: ${p.title}, ${p.list.length} дней, ${p.minutes} минут в день. ${p.warn||''}`}
@@ -138,7 +197,7 @@ window.liveTool=(name,args={})=>{
   if(name==='open_book')return openBook(String(args.title||''));
   if(name==='book_page')return bookPage(String(args.direction||''));
   if(name==='go_to_sleep'){window.sleepBMO?.();return'Скажи одно короткое прощание.'}
-  if(name==='open_section'){const id=String(args.section||'').split(' ')[0];if(!V[id])return'Нет такого раздела.';location.hash=id;return'Открыто.'}
+  if(name==='open_section')return openSection(String(args.section||''));
   return'Неизвестное действие.';
 };
 
@@ -191,10 +250,11 @@ addEventListener('hashchange',()=>{if(location.hash!=='#book')document.body.clas
 window.BOOK_RULE='\nThe student is reading the book; the visible page is in the screen text. When they ask you to explain this place, explain it in Russian step by step, each point on its own line starting with "- ", with very simple words as to a five-year-old, one everyday comparison, then two easy English examples with translation. If it is unclear which sentence they mean, take the selected text, otherwise ask which line.';
 /* то, что видно сейчас на странице книги */
 window.bookText=()=>{const f=$('#bookframe'),d=f?.contentDocument,m=d?.getElementById('m');if(!m)return'';
+  const shelf=d.querySelector('#index:not([hidden])');if(shelf)return'Книга: поверх страницы открыт список.\n'+shelf.innerText.slice(0,8000);
   const box=m.getBoundingClientRect(),h=f.contentWindow.innerHeight;
   const seen=[...m.querySelectorAll('h1,h2,h3,p,.ex,.q,.f,.pair,.gloss,.kicker')].filter(el=>[...el.getClientRects()].some(r=>r.right>box.left+5&&r.left<box.right-5&&r.bottom>0&&r.top<h));
   const sel=String(f.contentWindow.getSelection()).trim(),title=m.querySelector('h1')?.textContent||'Содержание';
-  return`Книга, открыто: ${title}${sel?'\nВыделено: '+sel.slice(0,400):''}\n${seen.map(el=>el.innerText.trim()).join('\n').slice(0,16000)}${seen.some(el=>el.matches('.q'))?'\nНа странице задания: объясняй и подсказывай, готовый ответ не называй, пока ученик не попробует сам.':''}`};
+  return`Книга, открыто: ${title}${sel?'\nВыделено: '+sel.slice(0,400):''}\n${seen.map(el=>el.innerText.trim()).concat([...m.querySelectorAll('.pdfpage')].filter(el=>[...el.getClientRects()].some(r=>r.right>box.left+5&&r.left<box.right-5)).map(el=>el.querySelector('.pdftext')?.textContent.trim()||'Страница-картинка без текста.')).join('\n').slice(0,16000)}${seen.some(el=>el.matches('.q'))?'\nНа странице задания: объясняй и подсказывай, готовый ответ не называй, пока ученик не попробует сам.':''}`};
 
 
 /* понятная инструкция, как получить свой ключ; картинки нарисованы схемой, на сайте Google всё по-английски */
