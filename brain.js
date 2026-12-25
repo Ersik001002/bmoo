@@ -13,8 +13,8 @@ async function gemini(chain,body,method='generateContent'){
   let last='ИИ не ответил';const quick=chain===FAST;
   for(const [model,level] of [...chain].sort((a,b)=>(b[0]===lastOk[quick])-(a[0]===lastOk[quick]))){
     const gc={...body.generationConfig,...(level?{thinkingConfig:{thinkingLevel:level}}:{})};
-    const film=body.contents?.some(c=>c.parts.some(p=>p.fileData)); // разбор видео идёт дольше обычного ответа
-    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),film?45000:quick?9000:60000);let r;
+    const film=body.contents?.some(c=>c.parts.some(p=>p.fileData||p.inlineData)); // разбор видео и записи идёт дольше обычного ответа
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),film?90000:quick?9000:60000);let r;
     try{r=await fetch(API+model+':'+method+(method==='streamGenerateContent'?'?alt=sse':''),{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({...body,generationConfig:gc})})}
     catch(e){last='Интернет слишком слабый, ИИ не успел ответить. Попробуй ещё раз';continue}finally{clearTimeout(timer)}
     if(r.ok){lastOk[quick]=model;return r}
@@ -124,9 +124,15 @@ const VOICE_FACES=[['angry',/сам(?:а)? такой|не ругайся|не �
   ['shocked',/ого(?![а-яё])|ничего себе|офиге|вау|wow/i],['mischievous',/подмиг|секрет|хитр/i],['think',/хм+(?![а-яё])|дай подумать|let me think/i],['happy',/привет|рад[а]? |пожалуйста|hello/i]];
 const HEARD_MOODS=[['angry',/(?<![а-яё])(?:бля|сук[аи]|нахуй|пизд|хуй|хуе|ёб|еба|долбо|мудак|тупой|тупица|тупая|дурак|дура(?![а-яё])|дурачок|идиот|дебил|лох|козёл|козел|чмо|урод|заткни|бесишь|отстань)|fuck|shit|stupid|idiot|dumb/i],
   ['laugh',/ха-?ха|ахах|анекдот|шутк|смешн|юмор|прикол/i],['sad',/грустн|устал|не получается|сложно|надоело/i],['excited',/получилось|ура(?![а-яё])|понял[а]?(?![а-яё])|сдал/i]];
-let cross=0;
-const heardMood=t=>{const m=HEARD_MOODS.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0]==='angry'&&cross++%2?'frowning':m[0],4000)};
-const voiceMood=t=>{const m=VOICE_FACES.find(([,re])=>re.test(t));if(m)window.faceMood?.(m[0],3500)};
+/* лицо по чувствам: речь приходит кусочками по полслова, поэтому ищем во всей фразе */
+const HURT=/(не люблю тебя|ненавижу|удалю тебя|выключу тебя|ты мне не нужен|бесполезн|ты плох|уходи|прощай|плач|заплач|ты никто|i hate you)/i;
+let rude=0,upsetUntil=0,lastHeard='';
+const feel=(mood,ms=8000)=>{if(/angry|frowning|furious|sad/.test(mood))upsetUntil=Date.now()+ms;window.faceMood?.(mood,ms)};
+const heardMood=t=>{const hurt=HURT.exec(t),m=hurt?['sad']:HEARD_MOODS.find(([,re])=>re.test(t));if(!m)return;
+  const hit=m[0]+':'+(hurt||m[1].exec(t))[0].toLowerCase()+':'+t.indexOf((hurt||m[1].exec(t))[0]);if(hit===lastHeard)return;lastHeard=hit;
+  if(m[0]==='angry')feel(['angry','frowning','furious'][rude++%3]);else feel(m[0])};
+/* пока BMO обижен или грустит, весёлые слова в его же ответе не стирают это выражение */
+const voiceMood=t=>{const m=VOICE_FACES.find(([,re])=>re.test(t));if(m&&!(Date.now()<upsetUntil&&!/angry|frowning|furious|sad/.test(m[0])))window.faceMood?.(m[0],3500)};
 const QUIET=/^(?:(?:эй|биму|бимо|бим|бмо|bmo|дима|диму|димо|ну|всё|все|так)[\s,!.]*)*(?:тише|потише|тихо|стоп|замолчи|помолчи|молчи|хватит|заткнись|shut up|stop|be quiet)(?:[\s,!.]+(?:пожалуйста|уже|биму|бимо|бмо|дима|диму|димо))*[\s,!.?]*$/i;
 const to16=buf=>{const a=new Int16Array(buf.length);for(let i=0;i<buf.length;i++)a[i]=Math.max(-1,Math.min(1,buf[i]))*32767;return new Uint8Array(a.buffer)};
 const toB64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
@@ -135,8 +141,36 @@ async function liveModels(){const j=await (await fetch(API.slice(0,-1)+'?pageSiz
   const l=(j.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>m.name).filter(n=>!/translate|transcribe|robotics/.test(n));
   const rank=n=>/flash.*live|native-audio/.test(n)?3:/live/.test(n)?2:1;return l.sort((a,b)=>rank(b)-rank(a)||b.localeCompare(a))}
 /* то, что сказано голосом, остаётся только в памяти BMO и не показывается в переписке */
+window.bmoFeel=feel;
 function keepVoice(L){for(const [t,me] of [[L.me,1],[L.bot,0]])if(t?.trim()){keep(t.trim(),me);S.chat[S.chat.length-1].v=1}}
-function stopLive(msg){const L=live;if(!L)return;live=null;keepVoice(L);save();window.liveTalking=window.liveListening=false;window.BMOHost?.talking?.(false);window.liveHint?.(msg||'',true);
+/* ---------- режим чтения: BMO молчит и записывает до конца, потом разбирает весь текст ---------- */
+const PIECE=16000*2*60*3; // три минуты звука на один запрос
+function wavB64(parts,bytes){const h=new DataView(new ArrayBuffer(44)),w=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');h.setUint32(4,36+bytes,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,16000,true);h.setUint32(28,32000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,bytes,true);
+  const all=new Uint8Array(44+bytes);all.set(new Uint8Array(h.buffer));let o=44;for(const p of parts){all.set(p,o);o+=p.length}return toB64(all)}
+function writeDown(R){
+  if(!R.bytes)return;const data=wavB64(R.buf,R.bytes);R.buf=[];R.bytes=0;
+  const job=()=>ai([{inlineData:{mimeType:'audio/wav',data}},{text:'A language student is reading a text aloud. First write down every word exactly as spoken, in the original language, with punctuation, without fixing their mistakes. Then a line with only ###. Then in Russian, briefly, only what you really hear: words pronounced wrong (the word, how they said it, how it should sound in Russian letters), wrong stress, skipped or changed words, grammar mistakes. If none, a dash after ###. If there is no speech at all, answer with a single dash.'}]);
+  R.jobs.push(job().catch(()=>job()).catch(e=>'[часть записи не распозналась: '+e.message+']'));
+}
+async function finishReading(L){
+  const R=L.reading;if(!R)return;L.reading=null;window.bmoLive?.reading(false);writeDown(R);
+  if(!R.jobs.length)return live===L&&window.liveHint?.('Слушаю');
+  window.liveHint?.('Разбираю, что ты прочитал(а)…');
+  const got=(await Promise.all(R.jobs)).map(t=>t.split('###').map(x=>x.trim()));
+  const text=got.map(x=>x[0]).filter(t=>t&&t!=='-').join(' ').slice(0,100000),errors=got.map(x=>x[1]).filter(t=>t&&!/^[-—.]*$/.test(t)).join('\n').slice(0,6000);
+  if(!text)return toast('Ничего не расслышал: читай ближе к микрофону');
+  S.reading={d:dstr(),text,errors};save();window.keepMaterial?.('notes','Моё чтение '+dstr(),text+(errors?'\n\nОшибки:\n'+errors:''));
+  if(live===L&&L.ws.readyState===1){window.liveHint?.('Дослушал, спрашивай');
+    L.ws.send(JSON.stringify({realtimeInput:{text:'Я дочитал(а) вслух. Вот весь текст, запомни его, дальше я буду о нём спрашивать:\n«'+text+'»\n'+(errors?'Ошибки, которые слышны в моём чтении:\n'+errors+'\n':'')+'Сейчас ответь одной короткой фразой, что дослушал, и жди вопроса.'}}))}
+  else toast('Прочитанное сохранено в «Мою папку»');
+}
+window.toggleReading=on=>{const L=live;if(!L)return false;
+  if(on===undefined)on=!L.reading;
+  if(!on){finishReading(L);return false}
+  if(!L.reading){L.reading={buf:[],bytes:0,jobs:[],from:Date.now()};window.pauseVideo?.();window.bmoLive?.reading(true);window.liveHint?.('Читай, я слушаю')}
+  return true};
+function stopLive(msg){const L=live;if(!L)return;if(L.reading)finishReading(L);live=null;keepVoice(L);save();window.liveTalking=window.liveListening=false;window.BMOHost?.talking?.(false);window.liveHint?.(msg||'',true);
   L.stream?.getTracks().forEach(t=>t.stop());L.proc?.disconnect();L.inCtx?.close();L.outCtx?.close();try{L.ws?.close(1000)}catch(e){}busy=false;
   const b=$('#call');if(b){b.classList.remove('on');b.innerHTML='[[mic]]';b.setAttribute('aria-label','Живой разговор')}const h=$('#livehint');if(h)h.textContent=msg||'Нажми и говори'}
 window.liveOn=()=>!!live;
@@ -156,17 +190,20 @@ async function startLive(opts){
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
     ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],...(L.stage===0?{thinkingConfig:/2\.5/.test(models[i])?{thinkingBudget:0}:{thinkingLevel:'minimal'}}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
+      ...(L.stage<2?{contextWindowCompression:{slidingWindow:{}},sessionResumption:L.handle?{handle:L.handle}:{}}:{}),
       systemInstruction:{parts:[{text:(window.liveBrain?liveBrain():brain(true)+HELP_RULE)+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
       realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300,silenceDurationMs:600}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
-      if(m.toolCall){hint('Смотрю…');const out=await Promise.all((m.toolCall.functionCalls||[]).map(async f=>{let result;try{result=window.liveTool?await liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}}));
+      if(m.toolCall){if(!(m.toolCall.functionCalls||[]).every(f=>f.name==='show_feeling'))hint('Смотрю…');const out=await Promise.all((m.toolCall.functionCalls||[]).map(async f=>{let result;try{result=window.liveTool?await liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,60000)}}}));
         if(live===L&&ws.readyState===1)ws.send(JSON.stringify({toolResponse:{functionResponses:out}}));return}
-      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;window.pauseVideo?.();window.prepareVideo?.();window.BMOHost?.talking?.(true);mic();return}
+      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;if(!L.proc){window.pauseVideo?.();window.prepareVideo?.();window.BMOHost?.talking?.(true);mic()}else if(L.reading)hint('Читай, я слушаю');return}
+      if(m.sessionResumptionUpdate){if(m.sessionResumptionUpdate.resumable&&m.sessionResumptionUpdate.newHandle)L.handle=m.sessionResumptionUpdate.newHandle;return}
+      if(m.goAway){ws.close(1000);return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
-      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(c.inputTranscription.text);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
-      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(c.outputTranscription.text);hint('Отвечаю')}
-      for(const p of (L.hush?[]:c.modelTurn?.parts||[]))if(p.inlineData){
+      if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(L.me);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
+      if(c.outputTranscription?.text&&!L.hush){L.bot+=c.outputTranscription.text;voiceMood(L.bot.slice(-60));hint('Отвечаю')}
+      for(const p of (L.hush||L.reading&&L.reading.sec>5?[]:c.modelTurn?.parts||[]))if(p.inlineData){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
         const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;const g=L.outCtx.createGain(),comp=L.outCtx.createDynamicsCompressor();
@@ -178,12 +215,19 @@ async function startLive(opts){
         s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
       if(c.turnComplete){keepVoice(L);hint('Слушаю');S.chat=S.chat.slice(-200);today().msgs++;save();L.me=L.bot=''}};
-    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;if(!ready&&L.stage<2){L.stage++;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.stage=0;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
+    ws.onclose=ev=>{if(live!==L||L.ws!==ws)return;
+      // связь оборвалась посреди разговора (у сервера есть предел по времени): подключаемся снова и продолжаем
+      if(ready&&(L.again=(Date.now()-(L.againAt||0)>60000?0:L.again||0)+1)<=3){L.againAt=Date.now();hint('Переподключаюсь…');return setTimeout(()=>{if(live===L)connect(i)},600)}if(!ready&&L.stage<2){L.stage++;return connect(i)}if(!ready&&i+1<Math.min(3,models.length)){L.stage=0;return connect(i+1)}stopLive('Разговор прерван'+(ev.reason?': '+ev.reason.slice(0,120):''))};
   };
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
     let video=false;
-    proc.onaudioprocess=e=>{if(live!==L||L.ws.readyState!==1)return;let data=e.inputBuffer.getChannelData(0);
-      const playing=!!window.videoPlaying?.();if(playing!==video){video=playing;hint(playing?'Видео идёт':'Слушаю');window.bmoLive?.muted(playing);if(!playing)window.prepareVideo?.()}
+    proc.onaudioprocess=e=>{if(live!==L)return;let data=e.inputBuffer.getChannelData(0);
+      const R=L.reading;
+      if(R){if(!window.liveTalking){const u=to16(data);R.buf.push(u);R.bytes+=u.length;if(R.bytes>=PIECE)writeDown(R)}
+        const sec=Math.floor((Date.now()-R.from)/1000);if(sec!==R.sec){R.sec=sec;hint('Читаю с тобой '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))}
+        data=new Float32Array(data.length)}
+      if(L.ws.readyState!==1)return;
+      const playing=!!window.videoPlaying?.();if(!R&&playing!==video){video=playing;hint(playing?'Видео идёт':'Слушаю');window.bmoLive?.muted(playing);if(!playing)window.prepareVideo?.()}
       if(playing)data=new Float32Array(data.length);
       else if(window.liveTalking){let q=0;for(const v of data)q+=v*v;if(Math.sqrt(q/data.length)<.02)data=new Float32Array(data.length)}
       L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(data)),mimeType:'audio/pcm;rate=16000'}}}))};

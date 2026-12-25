@@ -80,6 +80,7 @@ function tick(now){
   if(mood!=='idle'&&now>until){const sc=SCRIPTS[mood];
     if(sc.end&&!at.ending)at={name:mood,i:0,t:0,list:sc.end,ending:true};
     if(!at.ending){mood='idle';at={name:'idle',i:0,t:0,list:SCRIPTS.idle.steps,ending:false}}}
+  if(window.liveTalking&&mood!=='idle')until=Math.max(until,now+1500); // пока говорит, чувство не пропадает
   const [s,i,ms,hold]=at.list[at.i];
   if(!at.t)at.t=now;
   eyes.go(frame(s,i),s+i+':'+at.i+at.name,now,ms);
@@ -101,11 +102,12 @@ function open(){
   if(box)return;
   box=document.createElement('div');box.id='bmolive';box.setAttribute('role','dialog');box.setAttribute('aria-label','Разговор с BMO');
   box.innerHTML=`<div class="lscreen" title="Тяни, чтобы передвинуть"><canvas></canvas></div><p class="lhint" role="status"></p>
-<div class="lbar"><button type="button" class="lhide" aria-label="Убрать в сторону" title="Убрать в сторону"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>
+<div class="lbar"><button type="button" class="lhide" aria-label="Убрать в сторону" title="Убрать в сторону"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="lread" aria-label="Читать вслух: BMO слушает до конца" title="Читать вслух">${ic('book')}</button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>
 <button type="button" class="ltab" aria-label="Показать BMO">BMO</button>`;
   document.body.append(box);document.body.classList.add('talking');
   cv=box.querySelector('canvas');cx=cv.getContext('2d');
   box.querySelector('.lstop').onclick=()=>window.stopLive?.();
+  box.querySelector('.lread').onclick=()=>window.toggleReading?.();
   box.querySelector('.lhide').onclick=()=>{const r=box.getBoundingClientRect();tuck(r.left+r.width/2<innerWidth/2?'l':'r')};
   box.querySelector('.ltab').onclick=()=>{box.classList.remove('side','sl','sr');place(pos.x<innerWidth/2?8:innerWidth,pos.y)};
   drag();place(pos.x,pos.y);
@@ -133,7 +135,7 @@ function drag(){
 }
 addEventListener('resize',()=>{if(!box)return;if(box.classList.contains('side'))box.style.left=box.classList.contains('sl')?'0px':(innerWidth-box.offsetWidth)+'px';else place(pos.x,pos.y)});
 function close(){if(!box)return;cancelAnimationFrame(raf);box.remove();box=null;document.body.classList.remove('talking')}
-window.bmoLive={open,close,muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
+window.bmoLive={open,close,reading:on=>{const b=box?.querySelector('.lread');if(b){box.classList.toggle('reading',on);b.innerHTML=on?'Готово':ic('book')}},muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
 const baseHint=window.liveHint;
 window.liveHint=(text,ended)=>{baseHint?.(text,ended);
   if(ended)return close();

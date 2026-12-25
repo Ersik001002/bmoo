@@ -230,7 +230,10 @@ button.quiet[hidden]{display:none}
 #bmolive .lscreen{position:relative}
 #bmolive.muted .lscreen::after{content:"Нажми и спроси";position:absolute;inset:auto 0 0 0;padding:6px 4px;text-align:center;font-weight:800;font-size:13px;background:#d1fe17;color:#0d0a18}
 #bmolive .lhint{margin:0;min-height:1.2em;max-width:100%;text-align:center;font-weight:600;font-size:11px;line-height:1.2}
-#bmolive .lbar{display:flex;gap:14px}
+#bmolive .lbar{display:flex;gap:10px}
+#bmolive .lread{width:36px;height:36px;background:#ccfdde;color:#07100d}
+#bmolive .lread .ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2}
+#bmolive.reading .lread{width:62px;border-radius:18px;background:#d1fe17;font:800 12px/1 inherit;color:#0d0a18}
 #bmolive button{min-height:0;padding:0;border:0;display:grid;place-items:center;cursor:pointer;box-shadow:none;border-radius:50%}
 #bmolive .lstop{width:36px;height:36px;background:#ef2f74;color:#fff}
 #bmolive .lstop .ic{width:17px;height:17px;fill:currentColor}

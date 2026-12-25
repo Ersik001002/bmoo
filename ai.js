@@ -40,6 +40,7 @@ const SCENES=['Свободный разговор','Знакомство','В �
 let scene=SCENES[0];
 const MODES={hard:['Мега-серьёзный','Tone: completely serious and demanding, like a top examiner-coach. No jokes, no filler, maximum precision, drill the weak points.'],
   mix:['Серьёзный с шутками','Tone: focused and structured, with a light well-placed joke now and then. Learning comes first.'],
+  evil:['Злой: чёрный юмор и сленг','Tone: a grumpy, sharp-tongued buddy with maximum black humour: dark dry jokes in almost every answer, roasting, sarcasm, live youth slang. Still explains brilliantly and clearly, with vivid absurd examples. Never hateful about nations, religions or other groups, no jokes about children or self-harm, and drop the act at once if the student is really upset.'],
   fun:['Весёлый','Tone: energetic, witty, playful teasing, real jokes and laughter (haha, ахах), vivid memorable examples.']};
 const MOODS={auto:['Настроение: по ситуации','match your mood to the moment: cheer the student up when they struggle, celebrate progress'],
   happy:['Бодрый','upbeat and full of energy'],calm:['Спокойный','calm, soft and patient, never rushing'],
