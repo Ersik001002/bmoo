@@ -26,6 +26,9 @@ const faceSvg=()=>`<img class="face bm" src="bmoo/front.webp" alt="BMO" draggabl
 const isTalking=()=>window.liveTalking||window.speechSynthesis?.speaking||(audio&&!audio.paused&&!audio.ended);
 /* кадры раскадровки идут по часам экрана, между ними мягкое покачивание, поэтому без рывков */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LIVELY=['joy','wink','grin','surprised','smug','excited','thinking','mischievous','yawn','confused','neutral','annoyed','sad','angry','evil','frowning','furious'];
+const EARS=['listening','front','listening','wink','listening','smug','listening','joy'];
+const CHAT=['joy','grin','wink','excited','smug','mischievous'];
 let mouth='say_rest',mouthAt=0,seen='idle',seenAt=0,move={x:0,y:0,r:0,s:1},last=0;
 /* рот следует за громкостью голоса; у озвучки телефоном громкости нет, там слоги идут по кругу */
 function lips(now){
@@ -43,13 +46,20 @@ function animate(now){
   const since=now-seenAt,moody=face!=='idle'&&face!=='think';
   /* новое настроение сначала видно целиком, потом снова рот; дальше изредка напоминает о себе */
   const react=moody&&(since<1100||since%4000<600);
-  const dance=Math.floor(now/105)%12,turn=now%26000;
+  const dance=Math.floor(now/105)%12,step=Math.floor(now/2400);
   let n;
-  if(talking)n=react?POSE[face]:lips(now);
-  else if(listening)n=react?POSE[face]:'listening';
-  else if(face!=='idle'&&face!=='laugh'&&Date.now()>=danceUntil)n=since<1600||since%2600<1500?POSE[face]:DANCE[dance];
-  else if(face==='idle'&&turn<1500&&Date.now()>=danceUntil)n=['front','side','back','side','front'][Math.floor(turn/300)];
-  else n=DANCE[dance];
+  if(talking){
+    /* рот двигается, и каждые пару секунд на миг видно выражение: по настроению или по очереди */
+    n=react||now%2600<650?(moody?POSE[face]:CHAT[Math.floor(now/2600)%CHAT.length]):lips(now);
+  }
+  else if(listening)n=react?POSE[face]:EARS[step%EARS.length];
+  else if(moody)n=since%3600<2600?POSE[face]:DANCE[dance];
+  else if(Date.now()<danceUntil)n=DANCE[dance];
+  else{
+    /* в покое по очереди: все выражения с твоих листов, между ними танец и поворот кругом */
+    const at=now%2400,k=step%(LIVELY.length*2+1);
+    n=k===LIVELY.length*2?['front','side','back','side','front'][Math.min(4,Math.floor(at/480))]:k%2?DANCE[dance]:LIVELY[k/2];
+  }
   if(calm)n=talking?lips(now):listening?'listening':POSE[face];
   /* тело движется без рывков: цель меняется вместе с настроением, а BMO плавно к ней подтягивается */
   const t=now/1000,wave=sec=>Math.sin(t*2*Math.PI/sec),pop=since<320?Math.sin(Math.PI*since/320):0;
