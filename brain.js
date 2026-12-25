@@ -13,7 +13,8 @@ async function gemini(chain,body,method='generateContent'){
   let last='ИИ не ответил';const quick=chain===FAST;
   for(const [model,level] of [...chain].sort((a,b)=>(b[0]===lastOk[quick])-(a[0]===lastOk[quick]))){
     const gc={...body.generationConfig,...(level?{thinkingConfig:{thinkingLevel:level}}:{})};
-    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),quick?9000:60000);let r;
+    const film=body.contents?.some(c=>c.parts.some(p=>p.fileData)); // разбор видео идёт дольше обычного ответа
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),film?45000:quick?9000:60000);let r;
     try{r=await fetch(API+model+':'+method+(method==='streamGenerateContent'?'?alt=sse':''),{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({...body,generationConfig:gc})})}
     catch(e){last='Интернет слишком слабый, ИИ не успел ответить. Попробуй ещё раз';continue}finally{clearTimeout(timer)}
     if(r.ok){lastOk[quick]=model;return r}
@@ -154,13 +155,13 @@ async function startLive(opts){
   const connect=i=>{
     const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));
     let ready=false;
-    ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
+    ws.onopen=()=>ws.send(JSON.stringify({setup:{model:models[i],generationConfig:{responseModalities:['AUDIO'],...(L.stage===0?{thinkingConfig:/2\.5/.test(models[i])?{thinkingBudget:0}:{thinkingLevel:'minimal'}}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.live||'Puck'}}}},
       systemInstruction:{parts:[{text:(window.liveBrain?liveBrain():brain(true)+HELP_RULE)+(L.keep&&window.liveSystem?liveSystem():'')}]},...toolSet(),inputAudioTranscription:{},outputAudioTranscription:{},
-      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300,silenceDurationMs:900}}}}));
+      realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300,silenceDurationMs:600}}}}));
     ws.onmessage=async e=>{if(live!==L)return;const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
       if(m.toolCall){hint('Смотрю…');const out=await Promise.all((m.toolCall.functionCalls||[]).map(async f=>{let result;try{result=window.liveTool?await liveTool(f.name,f.args):'нет'}catch(x){result='Ошибка: '+x.message}return{id:f.id,name:f.name,response:{result:String(result).slice(0,6000)}}}));
         if(live===L&&ws.readyState===1)ws.send(JSON.stringify({toolResponse:{functionResponses:out}}));return}
-      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;window.pauseVideo?.();window.BMOHost?.talking?.(true);mic();return}
+      if(m.setupComplete){ready=true;hint('Слушаю');window.liveListening=true;window.pauseVideo?.();window.prepareVideo?.();window.BMOHost?.talking?.(true);mic();return}
       const c=m.serverContent;if(!c)return;
       if(c.interrupted){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0}
       if(c.inputTranscription?.text){L.me+=c.inputTranscription.text;heardMood(c.inputTranscription.text);L.hush=QUIET.test(L.me.trim());if(L.hush){L.out.forEach(s=>{try{s.stop()}catch(x){}});L.out=[];L.t=0;window.liveTalking=false;hint('Окей.')}}
@@ -169,10 +170,10 @@ async function startLive(opts){
         const raw=Uint8Array.from(atob(p.inlineData.data),x=>x.charCodeAt(0)),pcm=new Int16Array(raw.buffer,0,raw.length>>1),ab=L.outCtx.createBuffer(1,pcm.length,24000),ch=ab.getChannelData(0);
         for(let k=0;k<pcm.length;k++)ch[k]=pcm[k]/32768;
         const s=L.outCtx.createBufferSource();s.buffer=ab;if(!L.an){const an=L.an=L.outCtx.createAnalyser();an.fftSize=512;const g=L.outCtx.createGain(),comp=L.outCtx.createDynamicsCompressor();
-          comp.threshold.value=-10;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.2;
+          comp.threshold.value=-6;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.2;
           an.connect(g);g.connect(comp);comp.connect(L.outCtx.destination);
           /* голос усилен, ограничитель не даёт ему хрипеть; в приложении громкость идёт за кнопками телефона, на нуле тишина */
-          const vol=()=>{if(live!==L)return;const v=window.BMOHost?.volume?.();g.gain.value=2.4*(v==null?1:v);setTimeout(vol,200)};vol();
+          const vol=()=>{if(live!==L)return;const v=window.BMOHost?.volume?.();g.gain.value=v==null?1.2:1.5*Math.pow(v,1.5);setTimeout(vol,200)};vol();
           window.voiceLevel=()=>{an.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return Math.sqrt(q/d.length)}}
         s.connect(L.an);L.t=Math.max(L.t,L.outCtx.currentTime+.02);s.start(L.t);L.t+=ab.duration;L.out.push(s);window.liveTalking=true;
         s.onended=()=>{L.out=L.out.filter(x=>x!==s);if(!L.out.length)window.liveTalking=false}}
@@ -182,7 +183,7 @@ async function startLive(opts){
   const mic=()=>{const src=L.inCtx.createMediaStreamSource(L.stream),proc=L.proc=L.inCtx.createScriptProcessor(1024,1,1);
     let video=false;
     proc.onaudioprocess=e=>{if(live!==L||L.ws.readyState!==1)return;let data=e.inputBuffer.getChannelData(0);
-      const playing=!!window.videoPlaying?.();if(playing!==video){video=playing;hint(playing?'Видео идёт: нажми на лицо и спрашивай':'Слушаю')}
+      const playing=!!window.videoPlaying?.();if(playing!==video){video=playing;hint(playing?'Видео идёт':'Слушаю');window.bmoLive?.muted(playing);if(!playing)window.prepareVideo?.()}
       if(playing)data=new Float32Array(data.length);
       else if(window.liveTalking){let q=0;for(const v of data)q+=v*v;if(Math.sqrt(q/data.length)<.02)data=new Float32Array(data.length)}
       L.ws.send(JSON.stringify({realtimeInput:{audio:{data:toB64(to16(data)),mimeType:'audio/pcm;rate=16000'}}}))};

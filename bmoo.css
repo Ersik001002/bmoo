@@ -227,6 +227,8 @@ button.quiet[hidden]{display:none}
 #bmolive{position:fixed;z-index:1000;width:178px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;background:#5db8a2;color:#07100d;border:3px solid #07100d;border-radius:22px;box-shadow:0 10px 26px rgba(0,0,0,.45);touch-action:none;user-select:none}
 #bmolive .lscreen{width:100%;aspect-ratio:1/.721;overflow:hidden;background:#ccfdde;border:3px solid #07100d;border-radius:14px;cursor:grab}
 #bmolive canvas{display:block;width:100%;height:100%}
+#bmolive .lscreen{position:relative}
+#bmolive.muted .lscreen::after{content:"Нажми и спроси";position:absolute;inset:auto 0 0 0;padding:6px 4px;text-align:center;font-weight:800;font-size:13px;background:#d1fe17;color:#0d0a18}
 #bmolive .lhint{margin:0;min-height:1.2em;max-width:100%;text-align:center;font-weight:600;font-size:11px;line-height:1.2}
 #bmolive .lbar{display:flex;gap:14px}
 #bmolive button{min-height:0;padding:0;border:0;display:grid;place-items:center;cursor:pointer;box-shadow:none;border-radius:50%}
