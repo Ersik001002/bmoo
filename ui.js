@@ -97,8 +97,11 @@ V.settings=()=>{const b=settingsBefore();return{html:`<h1>Настройки</h1
   <div class="row mt voices">${voiceBox()}</div>
   <div class="row mt"><label class="row"><input type="checkbox" id="sw" class="short" ${S.swear?'checked':''}> Можно сленг и маты (18+)</label></div>
   <h2>Тема</h2><div class="chips">${Object.entries(THEME_LIST).map(([k,n])=>`<button data-th2="${k}" class="${k===(S.theme||'dark')?'on':''}">${n}</button>`).join('')}</div>
+  <h2>Напоминание</h2><div class="row"><label class="row"><input type="checkbox" id="rmon" ${S.remind?.on?'checked':''}> Напоминать каждый день в</label><input class="short" type="time" id="rmt" aria-label="Время напоминания" value="${S.remind?.time||'19:00'}"></div>
+  <p class="mute small mt" id="rmnote">${window.BMOHost?.remind?'Придёт уведомление, даже если приложение закрыто. Телефон может задержать его на несколько минут.':'Сайт не может напоминать, когда закрыт. Добавь ежедневное событие в календарь телефона или ноутбука.'}</p>
+  ${window.BMOHost?.remind?'':'<p class="mt"><button type="button" id="rmcal">Добавить в мой календарь</button></p>'}
   <h2>Чтение</h2><div class="row"><button id="rd">[[book]] Режим чтения</button><label class="row">Размер текста <input class="short" type="range" id="fs" min="85" max="140" step="5" value="${S.fs||100}"></label></div>`+b.html.replace(/<h1>[^<]*<\/h1>/,''),
-  init(r){b.init(r);voiceWire();
+  init(r){b.init(r);voiceWire();remindWire();
     $('#bmode').onchange=e=>{S.mode=e.target.value;save()};$('#bmood').onchange=e=>{S.mood=e.target.value;randomMood='';save()};
     $('#sc').onchange=e=>{scene=S.scene=e.target.value;save()};$('#lg').onchange=e=>{S.lang=e.target.value.trim()||'auto';save()};$('#sw').onchange=e=>{S.swear=e.target.checked;save()};
     $$('[data-ics]').forEach(x=>x.onclick=()=>{S.icons=x.dataset.ics;save();render()});
@@ -108,3 +111,18 @@ V.settings=()=>{const b=settingsBefore();return{html:`<h1>Настройки</h1
     $('#rd').onclick=()=>{S.reading=true;save();applyLook();location.hash='lessons'};$('#fs').oninput=e=>{S.fs=+e.target.value;save();applyLook()}}}};
 ['lessons','dialogs','materials'].forEach(id=>{const base=V[id];V[id]=()=>{const b=base();return{html:b.html.replace('</h1>','</h1><button class="readbtn" data-read>[[book]] Режим чтения</button>'),init(r){b.init?.(r);$$('[data-read]').forEach(x=>x.onclick=()=>{S.reading=true;save();applyLook()})}}}});
 applyLook();
+
+/* ежедневное напоминание: в приложении уведомление телефона, на сайте событие для календаря */
+function applyRemind(){const r=S.remind;if(!r||!window.BMOHost?.remind)return;const[h,m]=r.time.split(':').map(Number);BMOHost.remind(!!r.on,h,m)}
+window.__remind=state=>{const p=$('#rmnote');
+  if(state==='denied'){S.remind.on=false;save();applyRemind();const c=$('#rmon');if(c)c.checked=false;if(p)p.textContent='Уведомления для BMO выключены. Включи их в настройках телефона и поставь галочку снова.'}
+  else if(p)p.textContent='Готово: напомню в '+S.remind.time+'.'};
+function remindCalendar(){
+  const[h,m]=($('#rmt').value||'19:00').split(':'),d=dstr().replace(/-/g,'');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BMO//RU','BEGIN:VEVENT','UID:bmo-daily-reminder','DTSTAMP:'+d+'T000000Z','DTSTART:'+d+'T'+h+m+'00','DURATION:PT20M','RRULE:FREQ=DAILY','SUMMARY:BMO: позаниматься английским','DESCRIPTION:'+location.origin+location.pathname,'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:BMO ждёт','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='bmo-reminder.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  toast('Открой скачанный файл и сохрани событие в календаре')}
+function remindWire(){const c=$('#rmon'),t=$('#rmt');if(!c)return;
+  const keep=()=>{S.remind={on:c.checked,time:t.value||'19:00'};save();applyRemind()};c.onchange=t.onchange=keep;
+  const b=$('#rmcal');if(b)b.onclick=remindCalendar}
+applyRemind();
