@@ -80,7 +80,7 @@ html:is([data-theme=light],[data-theme=sepia]) button.go{color:#fff}
 html:is([data-theme=light],[data-theme=sepia]) .banner button.go{color:#050506;background:#d1fe17}
 /* размер текста и чтение */
 #view{zoom:var(--fs,1)}
-.readbtn{float:right}
+.readbtn{display:block;margin:0 0 12px}
 #unread{position:fixed;top:12px;right:12px;z-index:90}
 body.reading #nav,body.reading #dock,body.reading .readbtn{display:none}
 body.reading #view{max-width:72ch;margin:0 auto;padding-top:60px;font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.75}
@@ -230,7 +230,11 @@ button.quiet[hidden]{display:none}
 #bmolive .lscreen{position:relative}
 #bmolive.muted .lscreen::after{content:"Нажми и спроси";position:absolute;inset:auto 0 0 0;padding:6px 4px;text-align:center;font-weight:800;font-size:13px;background:#d1fe17;color:#0d0a18}
 #bmolive .lhint{margin:0;min-height:1.2em;max-width:100%;text-align:center;font-weight:600;font-size:11px;line-height:1.2}
-#bmolive .lbar{display:flex;gap:10px}
+#bmolive .lbar{display:flex;gap:6px}
+#bmolive .lpause{width:36px;height:36px;background:#ccfdde;color:#07100d}
+#bmolive .lpause svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#bmolive.paused .lpause{background:#d1fe17}
+#bmolive.paused .lscreen{opacity:.55}
 #bmolive .lread{width:36px;height:36px;background:#ccfdde;color:#07100d}
 #bmolive .lread .ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2}
 #bmolive.reading .lread{width:62px;border-radius:18px;background:#d1fe17;font:800 12px/1 inherit;color:#0d0a18}
@@ -249,3 +253,8 @@ button.quiet[hidden]{display:none}
 body.talking #livepill{display:none}
 #dock{width:auto;height:auto;min-height:48px;padding:13px 18px;border-radius:999px;background:var(--lime,#d1fe17);border-color:var(--lime,#d1fe17)}#dock .dlabel{color:#0d0a18;font-size:14px;line-height:18px;white-space:nowrap}
 body.talking #dock{display:none}
+
+/* пятая плитка «Книга» на всю ширину, вкладки слов в одну строку */
+@media(max-width:760px){.banner~* [data-h="book"],[data-h="book"]{grid-column:1/-1}}
+@media(max-width:560px){#view>h1+.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#view>h1+.chips>*{flex:none}}
+.bento [data-h="book"]{grid-column:1/-1}

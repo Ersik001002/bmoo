@@ -102,12 +102,13 @@ function open(){
   if(box)return;
   box=document.createElement('div');box.id='bmolive';box.setAttribute('role','dialog');box.setAttribute('aria-label','Разговор с BMO');
   box.innerHTML=`<div class="lscreen" title="Тяни, чтобы передвинуть"><canvas></canvas></div><p class="lhint" role="status"></p>
-<div class="lbar"><button type="button" class="lhide" aria-label="Убрать в сторону" title="Убрать в сторону"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="lread" aria-label="Читать вслух: BMO слушает до конца" title="Читать вслух">${ic('book')}</button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>
+<div class="lbar"><button type="button" class="lhide" aria-label="Убрать в сторону" title="Убрать в сторону"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="lpause" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button><button type="button" class="lread" aria-label="Читать вслух: BMO слушает до конца" title="Читать вслух">${ic('book')}</button><button type="button" class="lstop" aria-label="Закончить разговор">${ic('stop')}</button></div>
 <button type="button" class="ltab" aria-label="Показать BMO">BMO</button>`;
   document.body.append(box);document.body.classList.add('talking');
   cv=box.querySelector('canvas');cx=cv.getContext('2d');
   box.querySelector('.lstop').onclick=()=>window.stopLive?.();
   box.querySelector('.lread').onclick=()=>window.toggleReading?.();
+  box.querySelector('.lpause').onclick=()=>window.togglePause?.();
   box.querySelector('.lhide').onclick=()=>{const r=box.getBoundingClientRect();tuck(r.left+r.width/2<innerWidth/2?'l':'r')};
   box.querySelector('.ltab').onclick=()=>{box.classList.remove('side','sl','sr');place(pos.x<innerWidth/2?8:innerWidth,pos.y)};
   drag();place(pos.x,pos.y);
@@ -135,7 +136,8 @@ function drag(){
 }
 addEventListener('resize',()=>{if(!box)return;if(box.classList.contains('side'))box.style.left=box.classList.contains('sl')?'0px':(innerWidth-box.offsetWidth)+'px';else place(pos.x,pos.y)});
 function close(){if(!box)return;cancelAnimationFrame(raf);box.remove();box=null;document.body.classList.remove('talking')}
-window.bmoLive={open,close,show:()=>{if(box?.classList.contains('side'))box.querySelector('.ltab').click()},reading:on=>{const b=box?.querySelector('.lread');if(b){box.classList.toggle('reading',on);b.innerHTML=on?'Готово':ic('book')}},muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
+window.bmoLive={open,close,paused:on=>{const b=box?.querySelector('.lpause');if(!b)return;box.classList.toggle('paused',on);b.setAttribute('aria-label',on?'Продолжить':'Пауза');
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(on?'M8 5l11 7-11 7z':'M9 6v12M15 6v12')+'"/></svg>'},show:()=>{if(box?.classList.contains('side'))box.querySelector('.ltab').click()},reading:on=>{const b=box?.querySelector('.lread');if(b){box.classList.toggle('reading',on);b.innerHTML=on?'Готово':ic('book')}},muted:v=>box?.classList.toggle('muted',v),hint:t=>{const p=box?.querySelector('.lhint');if(p)p.textContent=t}};
 const baseHint=window.liveHint;
 window.liveHint=(text,ended)=>{baseHint?.(text,ended);
   if(ended)return close();

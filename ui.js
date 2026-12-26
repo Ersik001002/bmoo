@@ -106,5 +106,5 @@ V.settings=()=>{const b=settingsBefore();return{html:`<h1>Настройки</h1
     $$('[data-tg]').forEach(x=>x.onclick=()=>{if((window.TARGET||'en')===x.dataset.tg)return;localStorage.setItem('bmoo_target',x.dataset.tg);location.hash='home';location.reload()});
     $$('[data-th2]').forEach(x=>x.onclick=()=>{S.theme=x.dataset.th2;save();applyLook();$$('[data-th2]').forEach(y=>y.classList.toggle('on',y===x))});
     $('#rd').onclick=()=>{S.reading=true;save();applyLook();location.hash='lessons'};$('#fs').oninput=e=>{S.fs=+e.target.value;save();applyLook()}}}};
-['lessons','dialogs','materials'].forEach(id=>{const base=V[id];V[id]=()=>{const b=base();return{html:'<button class="readbtn" data-read>[[book]] Режим чтения</button>'+b.html,init(r){b.init?.(r);$$('[data-read]').forEach(x=>x.onclick=()=>{S.reading=true;save();applyLook()})}}}});
+['lessons','dialogs','materials'].forEach(id=>{const base=V[id];V[id]=()=>{const b=base();return{html:b.html.replace('</h1>','</h1><button class="readbtn" data-read>[[book]] Режим чтения</button>'),init(r){b.init?.(r);$$('[data-read]').forEach(x=>x.onclick=()=>{S.reading=true;save();applyLook()})}}}});
 applyLook();
